@@ -279,6 +279,84 @@ def main():
     routes_out["mb_dag2"] = dag2_pts
     routes_out["mb_dag3"] = dag3_pts
 
+    # 2b. Mont Blanc Trois Monts & Grands Mulets (exact alpine OSM ways from focused bbox)
+    print("\n=== Mont Blanc Trois Monts & Grands Mulets ===")
+    osm_mb_east = fetch_osm_bbox(6.845, 45.830, 6.898, 45.905)
+    nodes_raw = {el["id"]: (el["lat"], el["lon"]) for el in osm_mb_east.get("elements", []) if el["type"] == "node"}
+    ways_by_id = {el["id"]: el for el in osm_mb_east.get("elements", []) if el["type"] == "way"}
+
+    def extract_way(wid, reverse=False):
+        w = ways_by_id.get(wid)
+        if not w:
+            return []
+        pts = [nodes_raw[n] for n in w.get("nodes", []) if n in nodes_raw]
+        return list(reversed(pts)) if reverse else pts
+
+    def stitch_ways(way_specs, tol_m=8.0):
+        pts = []
+        for wid, rev in way_specs:
+            seg = extract_way(wid, rev)
+            for p in seg:
+                if not pts or haversine_m(pts[-1][0], pts[-1][1], p[0], p[1]) > 2.5:
+                    pts.append(p)
+        simp = douglas_peucker_m(pts, tol_m=tol_m)
+        km = sum(haversine_m(simp[i][0], simp[i][1], simp[i + 1][0], simp[i + 1][1]) for i in range(len(simp) - 1)) / 1000.0
+        return [[round(p[0], 6), round(p[1], 6)] for p in simp], km
+
+    tm_lift = [
+        [45.918136, 6.870138],
+        [45.9098, 6.8777],
+        [45.901276, 6.885407],
+        [45.8902, 6.8865],
+        [45.878643, 6.887351],
+    ]
+    # Aiguille du Midi -> Arête Équipée (1365542198) -> upper Col du Midi basin -> Cosmiques
+    midi_arete = extract_way(1365542198, False)
+    trois_monts_all = extract_way(244441181, False)  # (45.88018, 6.88998) -> Col du Mont Maudit
+    # Cosmiques sits right alongside Col du Midi spur between point ~15 and Refuge des Cosmiques (45.87323, 6.88559)
+    tm_dag1_raw = [(45.878643, 6.887351)] + midi_arete + trois_monts_all[:10] + [(45.873232, 6.885593)]
+    tm_dag1_simp = douglas_peucker_m(tm_dag1_raw, tol_m=7.0)
+    tm_dag1_pts = [[round(p[0], 6), round(p[1], 6)] for p in tm_dag1_simp]
+    tm_dag1_km = sum(haversine_m(tm_dag1_simp[i][0], tm_dag1_simp[i][1], tm_dag1_simp[i + 1][0], tm_dag1_simp[i + 1][1]) for i in range(len(tm_dag1_simp) - 1)) / 1000.0
+
+    # Cosmiques -> join way 244441181 from idx 10 -> Col du Mont Maudit -> Brenva -> Mur de la Côte -> Summit
+    tm_dag2_raw = [(45.873232, 6.885593)] + trois_monts_all[10:]
+    for wid in (130671452, 130671453, 130574539, 130574534, 130574537, 130574543):
+        tm_dag2_raw.extend(extract_way(wid, False))
+    tm_dag2_raw.append((45.83236, 6.86441))
+    tm_dag2_simp = douglas_peucker_m(tm_dag2_raw, tol_m=8.0)
+    tm_dag2_pts = [[round(p[0], 6), round(p[1], 6)] for p in tm_dag2_simp]
+    tm_dag2_km = sum(haversine_m(tm_dag2_simp[i][0], tm_dag2_simp[i][1], tm_dag2_simp[i + 1][0], tm_dag2_simp[i + 1][1]) for i in range(len(tm_dag2_simp) - 1)) / 1000.0
+
+    # Grands Mulets: Plan de l'Aiguille -> Accès aux Grand Mulets (117544137 reversed) -> Refuge (45.86657, 6.86125)
+    gm_lift = [
+        [45.918136, 6.870138],
+        [45.9098, 6.8777],
+        [45.901276, 6.885407],
+    ]
+    gm_dag1_raw = [(45.901276, 6.885407)] + extract_way(37728989, True) + extract_way(117544137, True) + [(45.866568, 6.861247)]
+    gm_dag1_simp = douglas_peucker_m(gm_dag1_raw, tol_m=8.0)
+    gm_dag1_pts = [[round(p[0], 6), round(p[1], 6)] for p in gm_dag1_simp]
+    gm_dag1_km = sum(haversine_m(gm_dag1_simp[i][0], gm_dag1_simp[i][1], gm_dag1_simp[i + 1][0], gm_dag1_simp[i + 1][1]) for i in range(len(gm_dag1_simp) - 1)) / 1000.0
+
+    # Grands Mulets -> Petit Plateau -> Grand Plateau -> Vallot -> Les Bosses -> Mont Blanc
+    gm_dag2_pts, gm_dag2_km = stitch_ways(
+        [(1093643173, False), (117544159, False), (117544187, False), (117544194, False), (130574559, False), (117544153, False)],
+        tol_m=8.0,
+    )
+    gm_dag2_pts.append([45.83236, 6.86441])
+
+    print(
+        f"  tm_dag1: {len(tm_dag1_pts)} pts ({tm_dag1_km:.2f} km) | tm_dag2: {len(tm_dag2_pts)} pts ({tm_dag2_km:.2f} km) | "
+        f"gm_dag1: {len(gm_dag1_pts)} pts ({gm_dag1_km:.2f} km) | gm_dag2: {len(gm_dag2_pts)} pts ({gm_dag2_km:.2f} km)"
+    )
+    routes_out["tm_lift"] = tm_lift
+    routes_out["tm_dag1"] = tm_dag1_pts
+    routes_out["tm_dag2"] = tm_dag2_pts
+    routes_out["gm_lift"] = gm_lift
+    routes_out["gm_dag1"] = gm_dag1_pts
+    routes_out["gm_dag2"] = gm_dag2_pts
+
     # 3. École de Glace (Montenvers railway + Mer de Glace)
     print("\n=== Montenvers & Mer de Glace ===")
     try:

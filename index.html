@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Mont Blanc · 1:1 3D Route &amp; Live Weer</title>
+    <title>Mont Blanc · 1:1 3D Routes &amp; Live Weer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -18,14 +18,15 @@
       <!-- Full-bleed 1:1 3D Mountain Viewport -->
       <div id="canvas-container"></div>
 
-      <!-- Minimal Floating Hut & Peak Pins -->
+      <!-- Liquid Glass Map Pins -->
       <div id="labels-layer"></div>
 
-      <!-- Ultra-Minimalist Monochrome Top Pills (Zero Emoji) -->
+      <!-- Apple Liquid Glass Minimalist Top Bar (Zero Emoji) -->
       <header class="top-bar">
         <button class="glass-pill mountain-pill" id="btn-mountain" aria-expanded="false">
           <span class="pill-ico" id="ico-mountain"></span>
           <span class="pill-label" id="active-mountain-label">Mont Blanc</span>
+          <span class="pill-route-chip" id="active-route-chip">Goûter</span>
           <span class="pill-sub" id="active-mountain-elev">4.806m</span>
           <span class="pill-caret" id="ico-caret"></span>
         </button>
@@ -61,23 +62,50 @@
         </div>
       </header>
 
-      <!-- Popovers -->
+      <!-- Route & Massief Popover (3 Mont Blanc routes + Acclimatisatie) -->
       <div class="popover glass-card hidden" id="pop-mountain">
         <div class="pop-header">
-          <span class="pop-title">Massief (1:1 Schaal)</span>
+          <span class="pop-title">Mont Blanc · 3 Routes</span>
+          <span class="pop-tag">1:1 Reliëf</span>
         </div>
         <div class="pop-list" id="mountain-options">
-          <button class="pop-row active" data-scene="montblanc">
-            <span>Mont Blanc · Goûter-route</span>
-            <span class="pop-badge">4.806 m</span>
+          <button class="pop-row active" data-scene="montblanc" data-route="gouter">
+            <div class="pop-row-main">
+              <span class="pop-row-title">Goûter-route (Ons Plan)</span>
+              <span class="pop-row-sub">Saint-Gervais · 3d · PD-</span>
+            </div>
+            <span class="pop-badge">17u 45m</span>
           </button>
+          <button class="pop-row" data-scene="montblanc" data-route="troismonts">
+            <div class="pop-row-main">
+              <span class="pop-row-title">Trois Monts (Cosmiques)</span>
+              <span class="pop-row-sub">Aiguille du Midi · 2d · PD+</span>
+            </div>
+            <span class="pop-badge">13u 45m</span>
+          </button>
+          <button class="pop-row" data-scene="montblanc" data-route="grandsmulets">
+            <div class="pop-row-main">
+              <span class="pop-row-title">Grands Mulets (1786)</span>
+              <span class="pop-row-sub">Via La Jonction · 2–3d · PD</span>
+            </div>
+            <span class="pop-badge">18u 30m</span>
+          </button>
+
+          <div class="pop-section-label">Acclimatisatie (19–20 jul)</div>
+
           <button class="pop-row" data-scene="granparadiso">
-            <span>Gran Paradiso (Acclimatisatie B)</span>
-            <span class="pop-badge">4.061 m</span>
+            <div class="pop-row-main">
+              <span class="pop-row-title">Gran Paradiso (Optie B)</span>
+              <span class="pop-row-sub">Valsavarenche · 4.061 m</span>
+            </div>
+            <span class="pop-badge">11u 30m</span>
           </button>
           <button class="pop-row" data-scene="aiguilledutour">
-            <span>Aiguille du Tour (Acclimatisatie A)</span>
-            <span class="pop-badge">3.540 m</span>
+            <div class="pop-row-main">
+              <span class="pop-row-title">Aiguille du Tour (Optie A)</span>
+              <span class="pop-row-sub">Chamonix / Le Tour · 3.540 m</span>
+            </div>
+            <span class="pop-badge">8u 45m</span>
           </button>
         </div>
         <div class="pop-divider"></div>
@@ -119,7 +147,7 @@
         </div>
         <div class="stat-rows" id="wind-rows"></div>
         <div class="pop-warn-note">
-          <strong>Grand Couloir:</strong> altijd vroeg bij vorst één voor één oversteken.
+          <strong>Objectief gevaar:</strong> check altijd wind boven 45 km/u en vorstvensters vóór Grand Couloir / Tacul.
         </div>
       </div>
 
@@ -157,21 +185,43 @@
         <div class="plan-pop-list" id="plan-pop-list"></div>
       </div>
 
-      <!-- Compact Hut Sheet (Only when clicking a hut/pin) -->
+      <!-- Modern Apple Liquid Glass Hiker Info Card -->
       <aside class="hut-sheet glass-card hidden" id="hut-sheet">
         <div class="sheet-handle"></div>
         <div class="sheet-top">
-          <div>
-            <span class="sheet-badge" id="sheet-badge">Berghut</span>
+          <div class="sheet-heading">
+            <div class="sheet-badges-row">
+              <span class="sheet-badge" id="sheet-badge">Berghut</span>
+              <span class="sheet-grade" id="sheet-grade">PD-</span>
+            </div>
             <h3 id="sheet-title">Refuge du Goûter</h3>
+            <div class="sheet-sub" id="sheet-leg-sub">Vanaf Tête Rousse · 1,65 km</div>
           </div>
           <button class="close-circle" id="sheet-close" aria-label="Sluiten"></button>
         </div>
 
-        <div class="sheet-live-strip" id="sheet-live-strip"></div>
-        <p class="sheet-desc" id="sheet-desc"></p>
+        <!-- 2x2 Liquid Bento Grid: Heen / Terug / Live Weer / Sneeuw & O2 -->
+        <div class="sheet-bento" id="sheet-bento"></div>
 
-        <div class="sheet-tips" id="sheet-tips"></div>
+        <!-- Apple Segmented Control -->
+        <div class="segmented-control" id="sheet-tabs" role="tablist">
+          <button class="seg-btn active" data-tab="overview" role="tab" aria-selected="true">Overzicht &amp; Gear</button>
+          <button class="seg-btn" data-tab="logistics" role="tab" aria-selected="false">Hut, Water &amp; Timing</button>
+        </div>
+
+        <div class="sheet-tab-pane" id="sheet-tab-overview">
+          <p class="sheet-desc" id="sheet-desc"></p>
+          <div class="sheet-terrain-row" id="sheet-terrain-row"></div>
+          <div class="sheet-gear-wrap">
+            <span class="mini-section-title" id="gear-title"></span>
+            <div class="gear-chips" id="sheet-gear-chips"></div>
+          </div>
+          <div class="sheet-callout warn" id="sheet-safety-box"></div>
+        </div>
+
+        <div class="sheet-tab-pane hidden" id="sheet-tab-logistics">
+          <div class="logistics-list" id="sheet-logistics-list"></div>
+        </div>
 
         <div class="sheet-actions">
           <button class="action-secondary" id="sheet-zoom-btn"></button>
@@ -179,20 +229,26 @@
         </div>
       </aside>
 
-      <!-- Sleek Floating Bottom Route Navigator Pill -->
+      <!-- Minimalist Apple Liquid Glass Bottom Route Bar -->
       <nav class="route-dock glass-card" id="route-dock" aria-label="Routenavigatie">
         <div class="dock-meta">
-          <div class="dock-step-title" id="dock-step-title">Nid d'Aigle · 2.372 m</div>
-          <button class="follow-chip active" id="btn-follow-route">Volg route</button>
+          <div class="dock-left">
+            <button class="phase-pill heen" id="dock-phase-badge" title="Klik om te wisselen tussen Heen en Terug">HEEN</button>
+            <div class="dock-step-title" id="dock-step-title">Saint-Gervais · 810 m</div>
+          </div>
+          <div class="dock-walk-chip" id="dock-walk-time">0u 00m</div>
         </div>
+
         <div class="dock-controls">
-          <button class="nav-arrow" id="btn-prev-step" title="Vorige stap langs route"></button>
+          <button class="dock-btn" id="btn-prev-step" title="Vorige stap langs route"></button>
           <div class="scrubber-wrap">
-            <input type="range" id="route-scrubber" min="0" max="1000" value="0" aria-label="Voortgang langs route" />
+            <input type="range" id="route-scrubber" min="0" max="1000" value="0" aria-label="Voortgang langs heen- en terugroute" />
+            <div class="scrubber-summit-mark" title="Top / Keerpunt"></div>
             <div class="scrubber-dots" id="scrubber-dots"></div>
           </div>
-          <button class="nav-arrow" id="btn-next-step" title="Volgende stap langs route"></button>
-          <button class="play-circle" id="btn-play-route" title="Vlucht langs route"></button>
+          <button class="dock-btn" id="btn-next-step" title="Volgende stap langs route"></button>
+          <button class="dock-btn follow-icon active" id="btn-follow-route" title="Camera volgt route"></button>
+          <button class="play-circle" id="btn-play-route" title="Speel beklimming &amp; terugweg af"></button>
         </div>
       </nav>
 

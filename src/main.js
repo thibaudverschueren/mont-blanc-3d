@@ -11,32 +11,12 @@ import {
 } from './services/weatherService.js';
 import { AlpineViewer } from './scene/AlpineViewer.js';
 
-const ROUTE_STOP_DEFS = {
-  montblanc: [
-    { id: 'saint_gervais', label: 'Saint-Gervais (Start TMB) · 810 m' },
-    { id: 'bellevue', label: 'Bellevue (TMB) · 1.794 m' },
-    { id: 'nid_daigle', label: "Nid d'Aigle (Start Klim) · 2.372 m" },
-    { id: 'baraque_rognes', label: 'Baraque des Rognes · 2.768 m' },
-    { id: 'tete_rousse', label: 'Refuge de Tête Rousse · 3.167 m' },
-    { id: 'grand_couloir', label: 'Grand Couloir · 3.340 m' },
-    { id: 'gouter', label: 'Refuge du Goûter · 3.835 m' },
-    { id: 'dome_du_gouter', label: 'Dôme du Goûter · 4.304 m' },
-    { id: 'vallot', label: 'Abri Vallot · 4.362 m' },
-    { id: 'mont_blanc', label: 'Top Mont Blanc · 4.806 m' },
-  ],
-  granparadiso: [
-    { id: 'pont', label: 'Pont (Valsavarenche) · 1.960 m' },
-    { id: 'vittorio', label: 'Rif. Vittorio Emanuele II · 2.735 m' },
-    { id: 'glacier_gp', label: 'Gletsjer & Schiena d’Asino · 3.450 m' },
-    { id: 'gran_paradiso', label: 'Top Gran Paradiso · 4.061 m' },
-  ],
-  aiguilledutour: [
-    { id: 'le_tour', label: 'Le Tour / Charamillon · 1.460 m' },
-    { id: 'albert_1er', label: 'Refuge Albert 1er · 2.707 m' },
-    { id: 'glacier_tour', label: 'Glacier du Tour · 3.050 m' },
-    { id: 'aiguille_du_tour', label: 'Top Aiguille du Tour · 3.540 m' },
-  ],
-};
+function formatHoursMin(totalMin) {
+  const m = Math.max(0, Math.round(totalMin));
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return `${h}u ${String(rem).padStart(2, '0')}m`;
+}
 
 async function bootstrap() {
   document.getElementById('ico-mountain').innerHTML = ICONS.mountain;
@@ -55,7 +35,9 @@ async function bootstrap() {
   document.getElementById('sheet-next-btn').innerHTML = `<span>Volgende stap</span>${ICONS.arrowRight}`;
   document.getElementById('btn-prev-step').innerHTML = ICONS.chevronLeft;
   document.getElementById('btn-next-step').innerHTML = ICONS.chevronRight;
+  document.getElementById('btn-follow-route').innerHTML = ICONS.camera;
   document.getElementById('btn-play-route').innerHTML = ICONS.play;
+  document.getElementById('gear-title').innerHTML = `${ICONS.backpack}<span>Uitrusting op deze sectie</span>`;
 
   const demPromise = fetch('./data/dem-pack.json').then((r) => r.json());
   const routesPromise = fetch('./data/real-routes.json').then((r) => r.json()).catch(() => ({}));
@@ -68,6 +50,7 @@ async function bootstrap() {
 
   const btnMountain = document.getElementById('btn-mountain');
   const activeMountainLabel = document.getElementById('active-mountain-label');
+  const activeRouteChip = document.getElementById('active-route-chip');
   const activeMountainElev = document.getElementById('active-mountain-elev');
 
   const btnTemp = document.getElementById('btn-temp');
@@ -111,14 +94,24 @@ async function bootstrap() {
   const hutSheet = document.getElementById('hut-sheet');
   const sheetClose = document.getElementById('sheet-close');
   const sheetBadge = document.getElementById('sheet-badge');
+  const sheetGrade = document.getElementById('sheet-grade');
   const sheetTitle = document.getElementById('sheet-title');
-  const sheetLiveStrip = document.getElementById('sheet-live-strip');
+  const sheetLegSub = document.getElementById('sheet-leg-sub');
+  const sheetBento = document.getElementById('sheet-bento');
+  const sheetTabs = document.getElementById('sheet-tabs');
+  const sheetTabOverview = document.getElementById('sheet-tab-overview');
+  const sheetTabLogistics = document.getElementById('sheet-tab-logistics');
   const sheetDesc = document.getElementById('sheet-desc');
-  const sheetTips = document.getElementById('sheet-tips');
+  const sheetTerrainRow = document.getElementById('sheet-terrain-row');
+  const sheetGearChips = document.getElementById('sheet-gear-chips');
+  const sheetSafetyBox = document.getElementById('sheet-safety-box');
+  const sheetLogisticsList = document.getElementById('sheet-logistics-list');
   const sheetZoomBtn = document.getElementById('sheet-zoom-btn');
   const sheetNextBtn = document.getElementById('sheet-next-btn');
 
+  const dockPhaseBadge = document.getElementById('dock-phase-badge');
   const dockStepTitle = document.getElementById('dock-step-title');
+  const dockWalkTime = document.getElementById('dock-walk-time');
   const btnFollowRoute = document.getElementById('btn-follow-route');
   const btnPrevStep = document.getElementById('btn-prev-step');
   const btnNextStep = document.getElementById('btn-next-step');
@@ -137,6 +130,8 @@ async function bootstrap() {
   let playRaf = null;
   let lastPlayTime = performance.now();
   let activeLandmark = null;
+  let activeRouteProfileId = 'gouter';
+  let activeSheetTab = 'overview';
 
   const getActiveWeatherState = (sceneId) => {
     if (weatherMode !== 'live') return getWeatherPreset(weatherMode);
@@ -234,36 +229,91 @@ async function bootstrap() {
     const wState = getActiveWeatherState(sceneId);
     const localW = interpolateAtElevation(wState, lm.elev, snowMultiplier);
     const o2Pct = Math.round(Math.exp(-lm.elev / 8400) * 100);
-    sheetLiveStrip.innerHTML = `
-      <span class="live-chip">${ICONS.mountain} ${lm.elev.toLocaleString('nl-BE')} m</span>
-      <span class="live-chip">${ICONS.thermometer} ${localW.temp.toFixed(1)} °C</span>
-      <span class="live-chip">${ICONS.snowflake} ${localW.snowCm} cm</span>
-      <span class="live-chip">${ICONS.wind} ${localW.wind} km/u</span>
-      <span class="live-chip">O₂ ${o2Pct}%</span>
+    const hi = lm.hikerInfo || {};
+
+    sheetBento.innerHTML = `
+      <div class="bento-tile">
+        <span class="bento-k">${ICONS.arrowUp} Heen</span>
+        <span class="bento-v">${hi.ascentTime || '--'}</span>
+        <span class="bento-s">${hi.vertChange || `${lm.elev} m`}</span>
+      </div>
+      <div class="bento-tile">
+        <span class="bento-k">${ICONS.arrowDown} Terug</span>
+        <span class="bento-v">${hi.descentTime || '--'}</span>
+        <span class="bento-s">${hi.distance || '--'}</span>
+      </div>
+      <div class="bento-tile">
+        <span class="bento-k">${ICONS.thermometer} Live Weer</span>
+        <span class="bento-v">${localW.temp.toFixed(1)} °C</span>
+        <span class="bento-s">Wind ${localW.wind} km/u (${windDegToCompass(localW.dir)})</span>
+      </div>
+      <div class="bento-tile">
+        <span class="bento-k">${ICONS.snowflake} Sneeuw &amp; O₂</span>
+        <span class="bento-v">${localW.snowCm} cm</span>
+        <span class="bento-s">Hoogte ${lm.elev.toLocaleString('nl-BE')}m · O₂ ${o2Pct}%</span>
+      </div>
     `;
+  };
+
+  const switchSheetTab = (tabName) => {
+    activeSheetTab = tabName;
+    sheetTabs.querySelectorAll('.seg-btn').forEach((btn) => {
+      const isAct = btn.dataset.tab === tabName;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', String(isAct));
+    });
+    sheetTabOverview.classList.toggle('hidden', tabName !== 'overview');
+    sheetTabLogistics.classList.toggle('hidden', tabName !== 'logistics');
   };
 
   const openHutSheet = (lm) => {
     activeLandmark = lm;
     closeAllPopovers();
+    const hi = lm.hikerInfo || {};
+
     sheetBadge.textContent = lm.badge || 'Waypoint';
+    sheetGrade.textContent = hi.grade || `${lm.elev} m`;
     sheetTitle.textContent = lm.name;
+    sheetLegSub.textContent = hi.legFrom ? `${hi.legFrom} · ${hi.distance || ''}` : `${lm.elev.toLocaleString('nl-BE')} m`;
+
     renderHutSheetWeather(lm);
     sheetDesc.textContent = lm.desc;
-    sheetTips.innerHTML = `
-      <div class="sheet-tip-box"><span class="tip-head">${ICONS.calendar} Planning:</span>${lm.bookingTip}</div>
-      <div class="sheet-tip-box warn"><span class="tip-head">${ICONS.alert} Veiligheid:</span>${lm.safetyNote}</div>
+    sheetTerrainRow.innerHTML = `<strong>Terrein:</strong> ${hi.terrain || 'Alpinistisch bergterrein.'}`;
+    sheetGearChips.innerHTML = (hi.gear || []).map((g) => `<span class="gear-chip">${g}</span>`).join('');
+    sheetSafetyBox.innerHTML = `<span class="tip-head">${ICONS.alert} Veiligheid:</span>${lm.safetyNote}`;
+
+    sheetLogisticsList.innerHTML = `
+      <div class="log-card">
+        <div class="log-head">${ICONS.droplet} Water &amp; Hutvoorzieningen</div>
+        <div>${hi.provisions || 'Zelfvoorzienend; neem voldoende water mee.'}</div>
+      </div>
+      <div class="log-card">
+        <div class="log-head">${ICONS.clock} Timing &amp; Cut-off</div>
+        <div>${hi.timing || 'Plan vroege start bij vrieskou.'}</div>
+      </div>
+      <div class="log-card">
+        <div class="log-head">${ICONS.calendar} Boeking &amp; Logistiek</div>
+        <div>${lm.bookingTip || '--'}</div>
+      </div>
+      <div class="log-card">
+        <div class="log-head">${ICONS.phone} Nood &amp; Bereik</div>
+        <div>${hi.emergency || 'Noodnummer Europa: 112 (PGHM).'}</div>
+      </div>
     `;
+
+    switchSheetTab(activeSheetTab);
     hutSheet.classList.remove('hidden');
     labelsLayer.classList.add('mobile-sheet-open');
 
-    const stops = computedStops[viewer.currentSceneId] || [];
-    const match = stops.find((s) => s.id === lm.id);
+    const key = getStopCacheKey();
+    const stops = computedStops[key] || [];
+    const currentPhase = simProgress >= 0.5 ? 'terug' : 'heen';
+    const match = stops.find((s) => s.id === lm.id && s.phase === currentPhase) || stops.find((s) => s.id === lm.id);
     if (match) {
       simProgress = match.t;
       routeScrubber.value = Math.round(simProgress * 1000);
-      dockStepTitle.textContent = match.label;
-      viewer.setSimulationProgress(simProgress, false);
+      const res = viewer.setSimulationProgress(simProgress, false);
+      updateDockReadout(simProgress, res, match.label);
     }
   };
 
@@ -277,31 +327,36 @@ async function bootstrap() {
     onCanvasTap: () => closeAllPopovers(),
   });
 
-  const buildStopsForScene = (sceneId) => {
-    if (computedStops[sceneId]) return computedStops[sceneId];
-    const defs = ROUTE_STOP_DEFS[sceneId] || [];
-    const lms = SCENES[sceneId].landmarks;
-    computedStops[sceneId] = defs.map((d) => {
+  const getStopCacheKey = (sceneId = viewer.currentSceneId, routeProfileId = activeRouteProfileId) =>
+    sceneId === 'montblanc' ? `${sceneId}:${routeProfileId}` : sceneId;
+
+  const buildStopsForCurrent = (sceneId, routeProfileId) => {
+    const key = getStopCacheKey(sceneId, routeProfileId);
+    if (computedStops[key]) return computedStops[key];
+
+    const cfg = SCENES[sceneId];
+    const stopDefs =
+      sceneId === 'montblanc' && cfg.routeProfiles?.[routeProfileId]?.stops
+        ? cfg.routeProfiles[routeProfileId].stops
+        : cfg.stops || [];
+
+    const lms = cfg.landmarks;
+    computedStops[key] = stopDefs.map((d) => {
       const lm = lms.find((l) => l.id === d.id);
-      const t = lm ? viewer.findProgressForLandmark(lm) : 0;
+      const t = lm ? viewer.findProgressForLandmark(lm, d.phase || 'heen') : 0;
       return { ...d, t };
     });
-    return computedStops[sceneId];
+    return computedStops[key];
   };
 
-  const renderScrubberDots = (sceneId) => {
-    const stops = buildStopsForScene(sceneId);
-    scrubberDots.innerHTML = stops
-      .map((s) => `<span class="scrubber-dot" style="left:${(s.t * 100).toFixed(1)}%"></span>`)
-      .join('');
-    if (stops.length > 0) {
-      dockStepTitle.textContent = stops[0].label;
-    }
-  };
+  const updateDockReadout = (t, sampleRes, explicitLabel = null) => {
+    const key = getStopCacheKey();
+    const stops = computedStops[key] || [];
+    const isReturn = sampleRes ? sampleRes.phase === 'terug' : t >= 0.5;
 
-  const updateDockLabelAtProgress = (t) => {
-    const stops = computedStops[viewer.currentSceneId] || [];
-    if (stops.length === 0) return;
+    dockPhaseBadge.textContent = isReturn ? 'TERUG' : 'HEEN';
+    dockPhaseBadge.className = `phase-pill ${isReturn ? 'terug' : 'heen'}`;
+
     let nearest = stops[0];
     let bestD = Infinity;
     for (const s of stops) {
@@ -311,27 +366,71 @@ async function bootstrap() {
         nearest = s;
       }
     }
-    const sample = viewer.setSimulationProgress(t, followRoute);
-    const liveElev = sample ? `${Math.round(sample.elev).toLocaleString('nl-BE')} m` : '';
-    dockStepTitle.textContent = bestD < 0.055 ? nearest.label : `Op route · ${liveElev}`;
+
+    const liveElev = sampleRes ? `${Math.round(sampleRes.elev).toLocaleString('nl-BE')} m` : '';
+    if (explicitLabel) {
+      dockStepTitle.textContent = explicitLabel;
+    } else if (nearest && bestD < 0.036) {
+      dockStepTitle.textContent = nearest.label;
+    } else {
+      dockStepTitle.textContent = `${isReturn ? 'Afdaling' : 'Klim'} · ${liveElev}`;
+    }
+
+    if (sampleRes) {
+      const cumStr = formatHoursMin(sampleRes.cumWalkMin);
+      const transitLabel = sampleRes.kind === 'rail' ? 'Trein' : sampleRes.kind === 'cablecar' ? 'Lift' : 'Etappe';
+      const legElapsed = formatHoursMin(sampleRes.stageElapsedMin);
+      dockWalkTime.innerHTML = sampleRes.isTransit
+        ? `${ICONS.clock}<span>${transitLabel} ${legElapsed} · Loop ${cumStr}</span>`
+        : `${ICONS.clock}<span>Loop ${cumStr} · Etappe ${legElapsed}</span>`;
+    }
   };
 
-  const switchScene = async (sceneId, immediateCam = false) => {
+  const renderScrubberDots = (sceneId, routeProfileId) => {
+    const stops = buildStopsForCurrent(sceneId, routeProfileId);
+    scrubberDots.innerHTML = stops
+      .map((s) => `<span class="scrubber-dot" style="left:${(s.t * 100).toFixed(1)}%"></span>`)
+      .join('');
+    if (stops.length > 0) {
+      const initialRes = viewer.setSimulationProgress(0, false);
+      updateDockReadout(0, initialRes, stops[0].label);
+    }
+  };
+
+  const updateDockAtProgress = (t) => {
+    const sampleRes = viewer.setSimulationProgress(t, followRoute);
+    updateDockReadout(t, sampleRes, null);
+  };
+
+  const switchScene = async (sceneId, immediateCam = false, routeProfileId = null) => {
     const cfg = SCENES[sceneId];
+    const resolvedRouteId = sceneId === 'montblanc' ? (routeProfileId || cfg.defaultRouteProfile || 'gouter') : null;
+    if (resolvedRouteId) activeRouteProfileId = resolvedRouteId;
+
     activeMountainLabel.textContent = cfg.name.split(' (')[0].replace(' Massief', '');
     activeMountainElev.textContent = `${cfg.peakElev.toLocaleString('nl-BE')}m`;
+    if (sceneId === 'montblanc' && cfg.routeProfiles?.[activeRouteProfileId]) {
+      activeRouteChip.textContent = cfg.routeProfiles[activeRouteProfileId].shortName;
+      activeRouteChip.classList.remove('hidden');
+    } else {
+      activeRouteChip.textContent = 'Accl.';
+      activeRouteChip.classList.remove('hidden');
+    }
 
     document.querySelectorAll('#mountain-options .pop-row').forEach((r) => {
-      r.classList.toggle('active', r.dataset.scene === sceneId);
+      const matchesScene = r.dataset.scene === sceneId;
+      const matchesRoute = sceneId === 'montblanc' ? r.dataset.route === activeRouteProfileId : true;
+      r.classList.toggle('active', matchesScene && matchesRoute);
     });
 
-    viewer.setScene(sceneId, immediateCam);
+    viewer.setScene(sceneId, immediateCam, resolvedRouteId);
     viewer.highlightRoute(null);
     hutSheet.classList.add('hidden');
     labelsLayer.classList.remove('mobile-sheet-open');
+    activeLandmark = null;
     simProgress = 0;
     routeScrubber.value = 0;
-    renderScrubberDots(sceneId);
+    renderScrubberDots(sceneId, activeRouteProfileId);
 
     if (!weatherCache[sceneId]) {
       weatherCache[sceneId] = await fetchLiveWeather(sceneId);
@@ -381,7 +480,7 @@ async function bootstrap() {
     const row = e.target.closest('.pop-row');
     if (!row) return;
     closeAllPopovers();
-    switchScene(row.dataset.scene);
+    switchScene(row.dataset.scene, false, row.dataset.route || null);
   });
 
   document.getElementById('weather-presets').addEventListener('click', (e) => {
@@ -415,6 +514,12 @@ async function bootstrap() {
     renderWeatherUI();
   });
 
+  sheetTabs.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    switchSheetTab(btn.dataset.tab);
+  });
+
   for (const day of TRIP_DAYS) {
     const item = document.createElement('button');
     item.className = 'plan-pop-item';
@@ -425,8 +530,8 @@ async function bootstrap() {
       item.classList.add('active');
       closeAllPopovers();
 
-      if (viewer.currentSceneId !== day.sceneId) {
-        await switchScene(day.sceneId);
+      if (viewer.currentSceneId !== day.sceneId || (day.routeProfileId && activeRouteProfileId !== day.routeProfileId)) {
+        await switchScene(day.sceneId, false, day.routeProfileId || null);
       }
       setMood(day.mood || 'day');
       viewer.highlightRoute(day.routeId);
@@ -452,28 +557,31 @@ async function bootstrap() {
   });
 
   const stepAlongStops = (dir) => {
-    const stops = computedStops[viewer.currentSceneId] || [];
+    const stops = computedStops[getStopCacheKey()] || [];
     if (stops.length === 0) return;
 
-    let curIdx = 0;
-    if (activeLandmark) {
-      const idx = stops.findIndex((s) => s.id === activeLandmark.id);
-      if (idx !== -1) curIdx = idx;
-      else {
-        curIdx = stops.reduce((best, s, i) => (Math.abs(s.t - simProgress) < Math.abs(stops[best].t - simProgress) ? i : best), 0);
-      }
-    } else {
-      curIdx = stops.reduce((best, s, i) => (Math.abs(s.t - simProgress) < Math.abs(stops[best].t - simProgress) ? i : best), 0);
-    }
+    const curIdx = stops.reduce(
+      (best, s, i) => (Math.abs(s.t - simProgress) < Math.abs(stops[best].t - simProgress) ? i : best),
+      0
+    );
 
     const nextIdx = Math.max(0, Math.min(stops.length - 1, curIdx + dir));
     const targetStop = stops[nextIdx];
     simProgress = targetStop.t;
     routeScrubber.value = Math.round(simProgress * 1000);
-    dockStepTitle.textContent = targetStop.label;
-    viewer.setSimulationProgress(simProgress, false);
+    const res = viewer.setSimulationProgress(simProgress, false);
+    updateDockReadout(simProgress, res, targetStop.label);
     viewer.selectLandmark(targetStop.id, true, 0.95);
   };
+
+  dockPhaseBadge.addEventListener('click', () => {
+    // Clicking HEEN / TERUG badge jumps smoothly to Summit (start of Terug) or Start of Heen
+    const jumpT = simProgress >= 0.49 ? 0.0 : 0.502;
+    simProgress = jumpT;
+    routeScrubber.value = Math.round(jumpT * 1000);
+    const res = viewer.setSimulationProgress(jumpT, followRoute);
+    updateDockReadout(jumpT, res, null);
+  });
 
   sheetNextBtn.addEventListener('click', () => stepAlongStops(1));
   btnPrevStep.addEventListener('click', () => stepAlongStops(-1));
@@ -486,17 +594,17 @@ async function bootstrap() {
 
   routeScrubber.addEventListener('input', () => {
     simProgress = Number(routeScrubber.value) / 1000;
-    updateDockLabelAtProgress(simProgress);
+    updateDockAtProgress(simProgress);
   });
 
   const stepPlay = (now) => {
     if (!isPlaying) return;
     const dt = Math.min(0.05, (now - lastPlayTime) / 1000);
     lastPlayTime = now;
-    simProgress += dt * 0.045;
+    simProgress += dt * 0.028;
     if (simProgress >= 1) simProgress = 0;
     routeScrubber.value = Math.round(simProgress * 1000);
-    updateDockLabelAtProgress(simProgress);
+    updateDockAtProgress(simProgress);
     playRaf = requestAnimationFrame(stepPlay);
   };
 
@@ -528,7 +636,7 @@ async function bootstrap() {
     }
   });
 
-  await switchScene('montblanc', true);
+  await switchScene('montblanc', true, 'gouter');
   setMood('day');
 
   loadingVeil.classList.add('fade-out');

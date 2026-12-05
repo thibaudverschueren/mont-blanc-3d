@@ -21,6 +21,7 @@ export class AlpineViewer {
     this.onCanvasTap = onCanvasTap;
 
     this.currentSceneId = null;
+    this.currentRouteProfileId = null;
     this.currentMood = 'day';
     this.showContours = false;
     this.simProgress = 0.0;
@@ -143,9 +144,11 @@ export class AlpineViewer {
       if (!this.activeModel) return;
       this.raycaster.setFromCamera(this.pointer, this.camera);
 
-      const hutHits = this.raycaster.intersectObjects(this.activeModel.arch.interactiveMeshes, false);
-      if (hutHits.length > 0) {
-        const lmId = hutHits[0].object.userData.landmarkId;
+      const visibleHits = this.raycaster
+        .intersectObjects(this.activeModel.arch.interactiveMeshes, false)
+        .filter((h) => !h.object.userData.parentGroup || h.object.userData.parentGroup.visible);
+      if (visibleHits.length > 0) {
+        const lmId = visibleHits[0].object.userData.landmarkId;
         if (lmId) {
           this.selectLandmark(lmId, true);
           return;
@@ -180,8 +183,13 @@ export class AlpineViewer {
     this.renderer.setSize(w, h);
   }
 
-  setScene(sceneId, immediateCam = false) {
-    if (this.currentSceneId === sceneId && this.activeModel) return;
+  setScene(sceneId, immediateCam = false, routeProfileId = null) {
+    if (this.currentSceneId === sceneId && this.activeModel) {
+      if (routeProfileId && routeProfileId !== this.currentRouteProfileId) {
+        this.setRouteProfile(routeProfileId, !immediateCam);
+      }
+      return;
+    }
     if (this.activeModel) {
       this.scene.remove(this.activeModel.rootGroup);
     }
@@ -192,7 +200,8 @@ export class AlpineViewer {
       const dem = this.demPack[sceneId];
       const terrain = new TerrainModel(sceneId, dem);
       const arch = new ArchitecturalManager(terrain, cfg);
-      const routes = new RouteManager(terrain, cfg, this.realRoutes);
+      const initialProfile = routeProfileId || cfg.defaultRouteProfile || null;
+      const routes = new RouteManager(terrain, cfg, this.realRoutes, initialProfile);
 
       const rootGroup = new THREE.Group();
       rootGroup.add(terrain.group);
@@ -200,7 +209,7 @@ export class AlpineViewer {
       rootGroup.add(routes.group);
 
       const ridgePts = cfg.landmarks
-        .filter((l) => l.type === 'summit' || l.id === 'dome_du_gouter' || l.id === 'vallot' || l.id === 'glacier_gp')
+        .filter((l) => l.type === 'summit' || l.id === 'dome_du_gouter' || l.id === 'vallot' || l.id === 'glacier_gp' || l.id === 'tacul' || l.id === 'maudit')
         .map((l) => terrain.latLonToWorld(l.lat, l.lon, 0.2));
 
       model = { id: sceneId, cfg, terrain, arch, routes, rootGroup, ridgePts };
@@ -211,6 +220,17 @@ export class AlpineViewer {
     this.currentSceneId = sceneId;
     this.scene.add(model.rootGroup);
 
+    const targetProfileId = routeProfileId || model.cfg.defaultRouteProfile || null;
+    this.currentRouteProfileId = targetProfileId;
+    if (targetProfileId && model.cfg.routeProfiles?.[targetProfileId]) {
+      const prof = model.cfg.routeProfiles[targetProfileId];
+      model.routes.setRouteProfile(targetProfileId);
+      model.arch.setVisibleLandmarks(new Set(prof.landmarkIds));
+    } else {
+      model.routes.setRouteProfile(null);
+      model.arch.setVisibleLandmarks(null);
+    }
+
     this.weatherFX.setRidgeAnchors(model.ridgePts);
     model.terrain.setShowContours(this.showContours);
     model.terrain.setSnowDepths(this.snowDepths);
@@ -220,13 +240,29 @@ export class AlpineViewer {
     this._rebuildFloatingLabels();
     this.setSimulationProgress(0, false);
 
-    const { pos, target } = model.cfg.defaultCamera;
+    const camCfg =
+      (targetProfileId && model.cfg.routeProfiles?.[targetProfileId]?.defaultCamera) ||
+      model.cfg.defaultCamera;
     if (immediateCam) {
-      this.camera.position.set(...pos);
-      this.controls.target.set(...target);
+      this.camera.position.set(...camCfg.pos);
+      this.controls.target.set(...camCfg.target);
       this.controls.update();
     } else {
-      this.flyTo(new THREE.Vector3(...pos), new THREE.Vector3(...target));
+      this.flyTo(new THREE.Vector3(...camCfg.pos), new THREE.Vector3(...camCfg.target));
+    }
+  }
+
+  setRouteProfile(profileId, flyCam = true) {
+    if (!this.activeModel || !this.activeModel.cfg.routeProfiles) return;
+    const prof = this.activeModel.cfg.routeProfiles[profileId];
+    if (!prof) return;
+    this.currentRouteProfileId = profileId;
+    this.activeModel.routes.setRouteProfile(profileId);
+    this.activeModel.arch.setVisibleLandmarks(new Set(prof.landmarkIds));
+    this._rebuildFloatingLabels();
+    this.setSimulationProgress(0, false);
+    if (flyCam && prof.defaultCamera) {
+      this.flyTo(new THREE.Vector3(...prof.defaultCamera.pos), new THREE.Vector3(...prof.defaultCamera.target));
     }
   }
 
@@ -236,6 +272,7 @@ export class AlpineViewer {
     if (!this.activeModel) return;
 
     for (const entry of this.activeModel.arch.landmarkEntries) {
+      if (!entry.meshGroup.visible) continue;
       const lm = entry.landmark;
       const btn = document.createElement('button');
       btn.className = `map-pin pin-${lm.type}`;
@@ -250,9 +287,9 @@ export class AlpineViewer {
     }
   }
 
-  findProgressForLandmark(lm) {
+  findProgressForLandmark(lm, phase = 'heen') {
     if (!this.activeModel || !lm) return 0;
-    return this.activeModel.routes.findNearestProgress(lm.lat, lm.lon);
+    return this.activeModel.routes.findNearestProgress(lm.lat, lm.lon, phase);
   }
 
   selectLandmark(landmarkId, fly = true, zoomFactor = 1.0) {
@@ -294,8 +331,10 @@ export class AlpineViewer {
 
   resetCamera() {
     if (!this.activeModel) return;
-    const { pos, target } = this.activeModel.cfg.defaultCamera;
-    this.flyTo(new THREE.Vector3(...pos), new THREE.Vector3(...target));
+    const camCfg =
+      (this.currentRouteProfileId && this.activeModel.cfg.routeProfiles?.[this.currentRouteProfileId]?.defaultCamera) ||
+      this.activeModel.cfg.defaultCamera;
+    this.flyTo(new THREE.Vector3(...camCfg.pos), new THREE.Vector3(...camCfg.target));
   }
 
   highlightRoute(routeId) {
@@ -419,7 +458,7 @@ export class AlpineViewer {
         this.controls.target.lerp(frame.lookAt, 0.18);
       }
     }
-    return res.sample;
+    return { ...res.sample, totals: res.totals };
   }
 
   _updateLabelsProjection() {
@@ -500,7 +539,7 @@ export class AlpineViewer {
     this.controls.update();
 
     if (this.activeModel) {
-      this.activeModel.arch.update(elapsed);
+      this.activeModel.arch.update(elapsed, dt);
       this.activeModel.routes.update(elapsed);
     }
     this.weatherFX.update(dt);
