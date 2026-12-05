@@ -1,23 +1,50 @@
 /**
  * Data & route-model voor het Mont Blanc 2027 Groepsplan (4 personen · 2×2 · 17–25 juli 2027).
- * Alle coördinaten (WGS84) sluiten rechtstreeks aan op het ingebakken satelliet-DEM.
+ * Begint helemaal vanaf de vallei-dorpen (Saint-Gervais-les-Bains / Chamonix) en gebruikt
+ * echte slingerende OpenStreetMap-paden en TMB-spoorlijn uit real-routes.json.
  */
 
 export const SCENES = {
   montblanc: {
     id: 'montblanc',
     name: 'Mont Blanc Massief',
-    subtitle: 'Goûter-route (Voie Royale) & École de Glace (Mer de Glace)',
+    subtitle: 'Vanaf Saint-Gervais / Chamonix via Goûter-route (4.806 m)',
     peakElev: 4806,
     defaultCamera: {
-      pos: [-52, 46, 68],
-      target: [2, 16, -2],
-    },
-    glacierBounds: {
-      // Extra ijszone voor Mer de Glace tong zodat die herkenbaar ijsblauw kleurt
-      merDeGlaceCenter: [45.913, 6.930],
+      pos: [-64, 42, 64],
+      target: [-6, 14, -2],
     },
     landmarks: [
+      {
+        id: 'saint_gervais',
+        name: 'Saint-Gervais / Le Fayet (Start TMB)',
+        shortLabel: 'Saint-Gervais (810m)',
+        elev: 810,
+        lat: 45.8924,
+        lon: 6.7135,
+        type: 'valley',
+        badge: 'Start Dal · TMB',
+        modelType: 'village',
+        desc: 'Startpunt helemaal beneden in de vallei! Hier stap je met alle spullen op het historische tandradtreintje (Tramway du Mont-Blanc) omhoog richting Nid d’Aigle.',
+        bookingTip: 'Parkeren in Le Fayet of Saint-Gervais. Koop vooraf je TMB-retourticket op tijd voor Do 22 jul (omhoog) en Za 24 jul (terug).',
+        safetyNote: 'Controleer hier ’s ochtends al dat alle verplichte spullen in je 30–40L rugzak zitten (max. 8–10 kg).',
+        camOffset: [-14, 10, 14],
+      },
+      {
+        id: 'bellevue',
+        name: 'Bellevue / Col de Voza',
+        shortLabel: 'Bellevue (1.794m)',
+        elev: 1794,
+        lat: 45.8707,
+        lon: 6.7745,
+        type: 'transport',
+        badge: 'TMB Halte',
+        modelType: 'minimalNode',
+        desc: 'Bergpas met panoramisch zicht op het Mont Blanc-massief en de Bionnassay-gletsjer terwijl het TMB-treintje de haarspeldbochten omhoog neemt.',
+        bookingTip: 'Tussenstation van zowel de Tramway du Mont-Blanc als de kabelbaan vanuit Les Houches.',
+        safetyNote: 'Vanaf hier klimt het treintje steil door alpenweiden en rotstunnels richting Nid d’Aigle.',
+        camOffset: [-12, 9, 12],
+      },
       {
         id: 'chamonix',
         name: 'Chamonix-Mont-Blanc',
@@ -28,10 +55,10 @@ export const SCENES = {
         type: 'valley',
         badge: 'Basiskamp',
         modelType: 'village',
-        desc: 'Uitvalsbasis in het dal (Za 17 – Wo 21 jul). Hier passen en huren we voor 7 dagen bergschoenen, stijgijzers, pickel, gordel en helm (Snell / Sanglard / Ravanel).',
+        desc: 'Onze uitvalsbasis in de vallei (Za 17 – Wo 21 jul). Hier passen en huren we voor 7 dagen bergschoenen, stijgijzers, pickel, gordel en helm (Snell / Sanglard / Ravanel).',
         bookingTip: 'Reserveer huurmateriaal in april; check op Wo 21 jul actuele condities bij het Office de Haute Montagne (OHM).',
         safetyNote: 'Plan Za 17 juli ruim tijd om huurschoenen met je echte bergsokken te passen en hielen preventief af te tapen met Leukotape.',
-        camOffset: [-14, 14, 20],
+        camOffset: [-14, 12, 16],
       },
       {
         id: 'mer_de_glace',
@@ -43,25 +70,40 @@ export const SCENES = {
         type: 'training',
         badge: 'Opleiding Zo 18 jul',
         modelType: 'glacierCamp',
-        desc: 'Zondag 18 juli: 1 volle praktijkdag op echt gletsjerijs met een privé-UIAGM-gids voor ons 4 (~€140–€165 p.p.).',
+        desc: 'Zondag 18 juli: 1 volle praktijkdag op echt gletsjerijs met een privé-UIAGM-gids voor ons 4 (~€140–€165 p.p.), bereikt via de Montenvers-trein vanuit Chamonix.',
         bookingTip: 'Boek de privé-gids in april via Compagnie des Guides de Chamonix (~€550–€650 totaal ÷ 4) + Montenvers-treintickets.',
         safetyNote: 'We oefenen stijgijzertechniek, pickel self-arrest, sneeuw-/ijsankers én echte spleetredding, en testen meteen de gehuurde schoenen.',
-        camOffset: [-16, 16, 22],
+        camOffset: [-14, 12, 16],
       },
       {
         id: 'nid_daigle',
-        name: "Nid d'Aigle (Tramway du Mont-Blanc)",
+        name: "Nid d'Aigle (Eindstation TMB)",
         shortLabel: "Nid d'Aigle (2.372m)",
         elev: 2372,
         lat: 45.8560,
         lon: 6.7995,
         type: 'transport',
-        badge: 'Start Do 22 jul',
+        badge: 'Start Klim Do 22 jul',
         modelType: 'trainStation',
-        desc: 'Eindstation van het historische bergtreintje (Tramway du Mont-Blanc) vanuit Saint-Gervais / Le Fayet. Start- en eindpunt van de 3-daagse Mont Blanc-klim.',
-        bookingTip: 'TMB-treintickets op tijd vooraf reserveren voor Do 22 jul (omhoog) en Za 24 jul (laatste trein terug checken!).',
-        safetyNote: 'Hier vertrekken de twee zelfstandige touwgroepen (2×2) met een rugzak van max. 8–10 kg.',
-        camOffset: [-18, 12, 16],
+        desc: 'Eindstation van het TMB-bergtreintje en officiële start van de voettocht. Hier verruil je het treintje voor de slingerende bergpaden omhoog.',
+        bookingTip: 'Check altijd het uur van de laatste terugtrein op zaterdagnamiddag.',
+        safetyNote: 'Hier vertrekken de twee zelfstandige touwgroepen (2×2) aan de klim van +800 hm naar Tête Rousse.',
+        camOffset: [-12, 9, 12],
+      },
+      {
+        id: 'baraque_rognes',
+        name: 'Baraque des Rognes',
+        shortLabel: 'Des Rognes (2.768m)',
+        elev: 2768,
+        lat: 45.8576,
+        lon: 6.8078,
+        type: 'shelter',
+        badge: 'Haarspeldbochten',
+        modelType: 'minimalNode',
+        desc: 'Halverwege tussen Nid d’Aigle en Tête Rousse na een steile reeks rotsachtige haarspeldbochten langs de Rognes-kam.',
+        bookingTip: 'Ideale pauzeplek op Do 22 jul om even te drinken en een extra laagje aan te trekken voor de gletsjerrand.',
+        safetyNote: 'Pas op voor losse stenen als er groepen boven je lopen; neem vanaf hier zo nodig wandelstokken of stijgijzers paraat.',
+        camOffset: [-11, 8, 11],
       },
       {
         id: 'tete_rousse',
@@ -76,7 +118,7 @@ export const SCENES = {
         desc: 'Eerste hooggebergtehut aan de rand van de Tête Rousse-gletsjer. Rustige eerste klimdag (+800 hm, 2–2,5u) om te wennen aan 3.167 m.',
         bookingTip: 'FFCAM-boeking opent onverwacht in januari 2027 (montblanc.ffcam.fr). Exacte paspoortnamen verplicht; ÖAV-kaart geeft korting.',
         safetyNote: 'Lakenzak (drap-sac) verplicht. Ga vroeg slapen want op vrijdagochtend start je voor zonsopgang.',
-        camOffset: [-15, 11, 16],
+        camOffset: [-12, 9, 13],
       },
       {
         id: 'grand_couloir',
@@ -87,11 +129,11 @@ export const SCENES = {
         lon: 6.8260,
         type: 'hazard',
         badge: 'Steenslaggevaar',
-        modelType: 'hazardMarker',
+        modelType: 'minimalNode',
         desc: 'Berucht 100 m breed steil sneeuw-/rotscouloir vlak boven Tête Rousse. Het gevaarlijkste objectieve punt van de hele route door vallend gesteente.',
-        bookingTip: 'Check woensdag 21 juli bij het OHM Chamonix of de condities in het couloir veilig zijn (bij hittegolven soms afgeraden/afgesloten).',
+        bookingTip: 'Check woensdag 21 juli bij het OHM Chamonix of de condities in het couloir veilig zijn.',
         safetyNote: 'ALTIJD vroeg bij vorst oversteken, één voor één, snel en zonder ooit stil te staan. Helm verplicht!',
-        camOffset: [-12, 9, 13],
+        camOffset: [-10, 8, 11],
       },
       {
         id: 'gouter',
@@ -106,7 +148,7 @@ export const SCENES = {
         desc: 'Iconische zilveren eivormige hut hoog op de rotsgraat van de Aiguille du Goûter (bereikt via staalkabels en graad II–III klauterwerk).',
         bookingTip: 'Boek aansluitend op Tête Rousse in januari 2027 (~€145–€155 halfpension). Gendarmerie controleert ID & verplichte uitrusting!',
         safetyNote: 'Drink ’s middags minstens 3–4 L water/thee op 3.835 m tegen hoogteziekte en vertrek om ~02:00 op Topdag.',
-        camOffset: [-16, 12, 16],
+        camOffset: [-13, 10, 14],
       },
       {
         id: 'dome_du_gouter',
@@ -117,11 +159,11 @@ export const SCENES = {
         lon: 6.8435,
         type: 'hazard',
         badge: 'Navigatie & Kou',
-        modelType: 'domeMarker',
+        modelType: 'minimalNode',
         desc: 'Brede, glooiende sneeuwkoepel boven Goûter. Bij opkomende mist of sneeuwjacht (whiteout) raak je hier zonder GPS onmiddellijk gedesoriënteerd.',
         bookingTip: 'Laad vóór vertrek offline GPX-tracks + whiteout-waypoints op zowel horloge als smartphone (met powerbank).',
         safetyNote: 'Hier loopt elk 2-tal (2×2) ingebonden met juiste gletsjertouwafstand en remknopen op het touw.',
-        camOffset: [-16, 12, 18],
+        camOffset: [-14, 10, 15],
       },
       {
         id: 'vallot',
@@ -136,7 +178,7 @@ export const SCENES = {
         desc: 'Aluminium noodhut aan de voet van de steile Bosses-graat. Géén slaaphut, alleen bedoeld voor noodsituaties of storm.',
         bookingTip: 'Niet boekbaar. Neem een eigen lichte 2-persoons noodbivakzak (bothy bag) mee per touwgroep.',
         safetyNote: 'Laatste checkpunt vóór de graat: bij sterke kou, uitputting of hoogteziekte-signalen hier meteen omkeren.',
-        camOffset: [-15, 11, 16],
+        camOffset: [-13, 9, 14],
       },
       {
         id: 'mont_blanc',
@@ -151,7 +193,7 @@ export const SCENES = {
         desc: 'Het dak van de Alpen (4.806 m), bereikt via de smalle en luchtige sneeuwgraat van de Arête des Bosses. Daarna -2.435 hm terug naar Nid d’Aigle!',
         bookingTip: 'Vertrek 02:00 met hoofdlampen (~4,5–6u omhoog, ~5–7u omlaag). Overweeg bij vermoeidheid eventueel een 3e hutnacht voor een ochtendafdaling op Zo 25 jul.',
         safetyNote: 'Op 4.806 m rest nog maar ~65–70% van je VO₂max. Een basis van 55+ ml/kg/min en sterke bovenbenen voor de lange afdaling zijn hier goud waard.',
-        camOffset: [-22, 14, 22],
+        camOffset: [-18, 12, 18],
       },
       {
         id: 'aiguille_du_midi',
@@ -166,89 +208,86 @@ export const SCENES = {
         desc: 'Iconische granietnaald boven Chamonix met kabelbaanstation. Schitterend oriëntatiepunt aan de oostzijde van het dal.',
         bookingTip: 'Handig als optionele kabelbaantrip op hoogte als je liever niet te veel loopt op rustdagen.',
         safetyNote: 'Niet op onze Goûter-route; de zogenaamde 3-Monts-route vanaf hier is technischer en lawinegevoeliger.',
-        camOffset: [-18, 12, 18],
+        camOffset: [-16, 11, 16],
       },
     ],
-    // Drie gevisualiseerde routes op dit massief (waaronder hoofdroute Goûter opgedeeld in 3 dagfasen)
     routes: [
       {
         id: 'ecole_glace',
-        name: 'Zo 18 jul · École de Glace (Mer de Glace)',
+        name: 'Zo 18 jul · École de Glace (Chamonix → Mer de Glace)',
         dayIds: ['dag2'],
+        kind: 'climb',
         color: '#06b6d4',
         waypoints: [
-          [45.9331, 6.9172], // Montenvers
-          [45.9280, 6.9210],
-          [45.9225, 6.9265],
-          [45.9180, 6.9300],
-          [45.9150, 6.9320], // Mer de Glace oefengletsjer
-          [45.9100, 6.9355],
+          [45.9237, 6.8730],
+          [45.9331, 6.9172],
+          [45.9150, 6.9320],
+        ],
+      },
+      {
+        id: 'tmb_train',
+        name: "Do 22 jul · Tramway du Mont-Blanc (Saint-Gervais → Nid d'Aigle)",
+        dayIds: ['dag6'],
+        kind: 'rail',
+        color: '#0284c7',
+        waypoints: [
+          [45.8995, 6.7125],
+          [45.8924, 6.7135],
+          [45.8768, 6.7620],
+          [45.8707, 6.7745],
+          [45.8625, 6.7860],
+          [45.8560, 6.7995],
         ],
       },
       {
         id: 'mb_dag1',
-        name: "Do 22 jul · Nid d'Aigle → Tête Rousse",
+        name: "Do 22 jul · Nid d'Aigle → Des Rognes → Tête Rousse",
         dayIds: ['dag6'],
+        kind: 'climb',
         color: '#f59e0b',
         waypoints: [
-          [45.8560, 6.7995], // Nid d'Aigle
-          [45.8563, 6.8035],
-          [45.8560, 6.8080],
-          [45.8555, 6.8125],
-          [45.8551, 6.8155],
-          [45.8549, 6.8175], // Refuge de Tête Rousse
+          [45.8560, 6.7995],
+          [45.8576, 6.8078],
+          [45.8549, 6.8175],
         ],
       },
       {
         id: 'mb_dag2',
         name: 'Vr 23 jul · Tête Rousse → Grand Couloir → Goûter',
         dayIds: ['dag7'],
+        kind: 'climb',
         color: '#f97316',
         waypoints: [
-          [45.8549, 6.8175], // Tête Rousse
-          [45.8548, 6.8218],
-          [45.8543, 6.8260], // Grand Couloir
-          [45.8530, 6.8280], // Rotsgraat staalkabels
-          [45.8520, 6.8292],
-          [45.8511, 6.8301], // Refuge du Goûter
+          [45.8549, 6.8175],
+          [45.8543, 6.8260],
+          [45.8511, 6.8301],
         ],
       },
       {
         id: 'mb_dag3',
         name: 'Za 24 jul · Topdag (Goûter → Dôme → Vallot → Mont Blanc)',
         dayIds: ['dag8'],
+        kind: 'climb',
         color: '#ef4444',
         waypoints: [
-          [45.8511, 6.8301], // Goûter
-          [45.8482, 6.8345], // Aiguille du Goûter sneeuwkap
-          [45.8455, 6.8390],
-          [45.8426, 6.8435], // Dôme du Goûter
-          [45.8408, 6.8482], // Col du Dôme
-          [45.8391, 6.8522], // Abri Vallot
-          [45.8372, 6.8558], // Grande Bosse
-          [45.8355, 6.8592], // Petite Bosse
-          [45.8340, 6.8618], // Topgraat
-          [45.83236, 6.86441], // Mont Blanc Top (snapped z14 DEM peak)
+          [45.8511, 6.8301],
+          [45.8426, 6.8435],
+          [45.8391, 6.8522],
+          [45.83236, 6.86441],
         ],
       },
     ],
-    // Hoofd-hoogteprofiel voor onderaan (volledige Goûter-klim: Nid d'Aigle -> Top)
-    primaryRouteIds: ['mb_dag1', 'mb_dag2', 'mb_dag3'],
-    primaryRouteLabel: "Goûter-route: Nid d'Aigle (2.372m) → Mont Blanc (4.806m)",
-    hazards: [
-      { id: 'hz_couloir', lat: 45.8543, lon: 6.8260, type: 'rockfall', radius: 1.8, label: 'Steenslag Grand Couloir' },
-      { id: 'hz_dome', lat: 45.8430, lon: 6.8435, type: 'whiteout', radius: 4.5, label: 'Whiteout-zone Dôme du Goûter' },
-      { id: 'hz_glacier', lat: 45.9150, lon: 6.9320, type: 'crevasse', radius: 3.4, label: 'Gletsjerspleten (École de Glace)' },
-    ],
+    primaryRouteIds: ['tmb_train', 'mb_dag1', 'mb_dag2', 'mb_dag3'],
+    primaryRouteLabel: 'Saint-Gervais (810m) → TMB → Mont Blanc (4.806m)',
   },
 
   granparadiso: {
     id: 'granparadiso',
-    name: 'Gran Paradiso (Acclimatisatie-optie B · Aanrader)',
+    name: 'Gran Paradiso (Acclimatisatie-optie B)',
     subtitle: '19–20 juli · Valsavarenche (Italië) · Beste voorbereiding boven 4.000 m',
     peakElev: 4061,
     defaultCamera: {
-      pos: [-54, 42, 48],
+      pos: [-52, 40, 46],
       target: [4, 15, 0],
     },
     landmarks: [
@@ -264,8 +303,8 @@ export const SCENES = {
         modelType: 'village',
         desc: 'Einde van de vallei in Nationaal Park Gran Paradiso (1u15 rijden vanuit Chamonix door de Mont Blanctunnel). Startpunt naar Rifugio Vittorio Emanuele II.',
         bookingTip: 'Gratis parkeren bij de camping/start in Pont; neem Italiaanse munt/cash mee voor tol tunnel.',
-        safetyNote: 'Ideaal wandelpad door het lariksbos voor de klim naar de hut.',
-        camOffset: [-16, 12, 16],
+        safetyNote: 'Ideaal slingerend wandelpad door het lariksbos voor de klim naar de hut.',
+        camOffset: [-15, 11, 15],
       },
       {
         id: 'vittorio',
@@ -280,22 +319,22 @@ export const SCENES = {
         desc: 'Iconische Italiaanse berghut in de vorm van een halve metalen cilinder (tongewelf), gelegen onder de machtige gletsjers van de Gran Paradiso.',
         bookingTip: 'Boeken rechtstreeks via rifugiovittorioemanuele.com zodra onze Mont Blanc-data in januari vastliggen. ÖAV geeft UIAA-korting!',
         safetyNote: 'Slapen op 2.735 m geeft precies de acclimatisatie-prikkel die we nodig hebben vóór Tête Rousse.',
-        camOffset: [-15, 11, 15],
+        camOffset: [-14, 10, 14],
       },
       {
         id: 'glacier_gp',
         name: 'Ghiacciaio del Gran Paradiso',
-        shortLabel: 'Gletsjer & Schiena d’Asino',
+        shortLabel: 'Gletsjer (3.450m)',
         elev: 3450,
         lat: 45.5150,
         lon: 7.2500,
         type: 'hazard',
         badge: 'Touwgroep 2×2',
-        modelType: 'domeMarker',
+        modelType: 'minimalNode',
         desc: 'Brede, overzichtelijke gletsjer hellend richting de Schiena d’Asino (Ezelsrug). Ideaal om als 2×2 touwgroep vertrouwen op te bouwen in echte sneeuw.',
         bookingTip: 'Steek het laatste spletenveld vóór de graat geconcentreerd over in touwverband.',
         safetyNote: 'Eerste echte hoogtetest boven 3.500 m: let goed op je hartslag (Zone 2) en drinkritme.',
-        camOffset: [-16, 12, 16],
+        camOffset: [-15, 11, 15],
       },
       {
         id: 'gran_paradiso',
@@ -310,7 +349,7 @@ export const SCENES = {
         desc: 'De enige 4.000’er volledig op Italiaans grondgebied. Het beroemde eindgraatje met de witte Madonna-statue vraagt een korte, luchtige rotspassage (graad II).',
         bookingTip: 'Na de top dalen we vlot af terug naar Pont en rijden ’s namiddags terug naar ons chalet in Chamonix.',
         safetyNote: 'Wie boven de 4.000 m hier goed voelt en blarenvrij blijft, gaat met enorm vertrouwen naar de Mont Blanc!',
-        camOffset: [-18, 12, 18],
+        camOffset: [-17, 11, 17],
       },
     ],
     routes: [
@@ -318,37 +357,28 @@ export const SCENES = {
         id: 'gp_dag1',
         name: 'Ma 19 jul · Pont → Rifugio Vittorio Emanuele II',
         dayIds: ['dag3'],
+        kind: 'climb',
         color: '#10b981',
         waypoints: [
-          [45.5268, 7.2009], // Pont
-          [45.5230, 7.2085],
-          [45.5190, 7.2160],
-          [45.5155, 7.2230],
-          [45.5127, 7.2296], // Rifugio Vittorio Emanuele II
+          [45.5268, 7.2009],
+          [45.5127, 7.2296],
         ],
       },
       {
         id: 'gp_dag2',
         name: 'Di 20 jul · Rifugio → Gletsjer → Top Gran Paradiso (4.061m)',
         dayIds: ['dag4'],
+        kind: 'climb',
         color: '#8b5cf6',
         waypoints: [
-          [45.5127, 7.2296], // Vittorio
-          [45.5135, 7.2360],
-          [45.5142, 7.2430],
-          [45.5150, 7.2500], // Glacier
-          [45.5160, 7.2565],
-          [45.5168, 7.2605], // Schiena d'Asino
-          [45.5172, 7.2645],
-          [45.51669, 7.26842], // Gran Paradiso Top
+          [45.5127, 7.2296],
+          [45.5150, 7.2500],
+          [45.51669, 7.26842],
         ],
       },
     ],
     primaryRouteIds: ['gp_dag1', 'gp_dag2'],
     primaryRouteLabel: 'Gran Paradiso: Pont (1.960m) → Top (4.061m)',
-    hazards: [
-      { id: 'hz_gp_glacier', lat: 45.5152, lon: 7.2510, type: 'crevasse', radius: 3.2, label: 'Gletsjerspleten onder Schiena d’Asino' },
-    ],
   },
 
   aiguilledutour: {
@@ -357,8 +387,8 @@ export const SCENES = {
     subtitle: '19–20 juli · Vallei van Chamonix (Le Tour) · Snelle, toegankelijke gletsjertop',
     peakElev: 3540,
     defaultCamera: {
-      pos: [-52, 42, 48],
-      target: [2, 16, 0],
+      pos: [-50, 40, 46],
+      target: [2, 15, 0],
     },
     landmarks: [
       {
@@ -374,7 +404,7 @@ export const SCENES = {
         desc: 'Dorp aan de kop van de Chamonix-vallei. Met de gondel naar Charamillon en de stoeltjeslift naar Col de Balme bespaar je ruim 700 hoogtemeters.',
         bookingTip: 'Slechts 15 min rijden vanaf Chamonix. Check de eerste en laatste lifttijden van Domaine de Balme.',
         safetyNote: 'Goede backup als het weer in Italië (Gran Paradiso) slechter is dan in Noord-Chamonix.',
-        camOffset: [-16, 12, 16],
+        camOffset: [-15, 11, 15],
       },
       {
         id: 'albert_1er',
@@ -389,7 +419,7 @@ export const SCENES = {
         desc: 'Klassieke FFCAM-berghut vlak naast de Glacier du Tour met schitterend uitzicht richting Chamonix.',
         bookingTip: 'Boek via refuges.ffcam.fr (tot ~50% korting op overnachting met je ÖAV-lidkaart!).',
         safetyNote: 'Prachtige plek om je touwgroep en gletsjermateriaal nog eens rustig te testen vóór de grote klim.',
-        camOffset: [-14, 11, 16],
+        camOffset: [-13, 10, 15],
       },
       {
         id: 'glacier_tour',
@@ -400,11 +430,11 @@ export const SCENES = {
         lon: 7.0010,
         type: 'hazard',
         badge: 'Gletsjer-etappe',
-        modelType: 'domeMarker',
+        modelType: 'minimalNode',
         desc: 'Mooie, relatief vlakke gletsjer richting Col Supérieur du Tour. In juli soms enkele open spleten onderweg.',
         bookingTip: 'Altijd ingebonden lopen als twee touwgroepen van 2 (2×2).',
         safetyNote: 'Ideale generale repetitie op sneeuw en ijs na de École de Glace van zondag.',
-        camOffset: [-15, 11, 16],
+        camOffset: [-14, 10, 15],
       },
       {
         id: 'aiguille_du_tour',
@@ -416,10 +446,10 @@ export const SCENES = {
         type: 'summit',
         badge: 'Top Di 20 jul',
         modelType: 'summitFlag',
-        desc: 'Prachtige beginners-alpiene top (graad F/PD-) op de Frans-Zwitserse grens met kort klauterwerk naar het kruis op de noord/zuidtop.',
+        desc: 'Prachtige beginners-alpiene top (graad F/PD-) op de Frans-Zwitserse grens met kort klauterwerk naar het kruis op de top.',
         bookingTip: 'Kortere dag dan Gran Paradiso: begin van de middag terug beneden in Le Tour.',
         safetyNote: 'Geeft goede techniekervaring, al slaap/klim je bij Gran Paradiso (4.061m) nóg iets hoger ter voorbereiding op de Mont Blanc.',
-        camOffset: [-18, 12, 18],
+        camOffset: [-16, 11, 16],
       },
     ],
     routes: [
@@ -427,34 +457,29 @@ export const SCENES = {
         id: 'at_dag1',
         name: 'Ma 19 jul · Charamillon → Refuge Albert 1er',
         dayIds: ['dag3'],
+        kind: 'climb',
         color: '#10b981',
         waypoints: [
-          [46.0085, 6.9520], // Le Tour
-          [46.0065, 6.9705], // Charamillon
-          [46.0030, 6.9795],
-          [46.0005, 6.9850],
-          [45.9987, 6.9894], // Albert 1er
+          [46.0085, 6.9520],
+          [46.0065, 6.9705],
+          [45.9987, 6.9894],
         ],
       },
       {
         id: 'at_dag2',
         name: 'Di 20 jul · Albert 1er → Glacier du Tour → Top (3.540m)',
         dayIds: ['dag4'],
+        kind: 'climb',
         color: '#8b5cf6',
         waypoints: [
-          [45.9987, 6.9894], // Albert 1er
-          [45.9975, 6.9955],
-          [45.9965, 7.0010], // Glacier du Tour
-          [45.9950, 7.0065],
-          [45.99436, 7.01135], // Aiguille du Tour
+          [45.9987, 6.9894],
+          [45.9965, 7.0010],
+          [45.99436, 7.01135],
         ],
       },
     ],
     primaryRouteIds: ['at_dag1', 'at_dag2'],
     primaryRouteLabel: 'Aiguille du Tour: Le Tour (1.460m) → Top (3.540m)',
-    hazards: [
-      { id: 'hz_at_glacier', lat: 45.9962, lon: 7.0015, type: 'crevasse', radius: 3.0, label: 'Gletsjerspleten Glacier du Tour' },
-    ],
   },
 };
 
@@ -496,7 +521,7 @@ export const TRIP_DAYS = [
     stats: '+775 hm · 2–3u · Slaaphoogte 2.735 m',
     sleep: 'Rif. Vittorio Emanuele II (2.735 m) of Albert 1er',
     summary: 'Aanloop naar onze acclimatisatiehut: Gran Paradiso (Italië, aanrader!) óf Aiguille du Tour (Chamonix). Rustig Zone 2-tempo om aan ~2.700 m te wennen.',
-    tips: 'Wissel bovenaan in de bergkeuze-balk tussen Gran Paradiso (4.061m) en Aiguille du Tour (3.540m) om beide opties in 3D te bekijken.',
+    tips: 'Wissel bovenaan tussen Gran Paradiso (4.061m) en Aiguille du Tour (3.540m) om beide opties in 3D te bekijken.',
   },
   {
     id: 'dag4',
@@ -516,25 +541,25 @@ export const TRIP_DAYS = [
     dateLabel: 'Wo 21 jul',
     title: 'Rust- & Weerbufferdag',
     sceneId: 'montblanc',
-    landmarkId: 'chamonix',
+    landmarkId: 'saint_gervais',
     routeId: null,
     mood: 'day',
     stats: 'Herstel · Koolhydraten · OHM & Météo check',
-    sleep: 'Chalet Chamonix (~1.035 m)',
+    sleep: 'Chalet dal (~1.000 m)',
     summary: 'Volledige rustdag om benen te sparen voor de 3-daagse Mont Blanc. Check actuele sneeuw-/steenslagcondities bij OHM Chamonix, pak rugzak (max. 8–10 kg) en laad GPX.',
     tips: 'Controleer: paspoort, ÖAV-kaart, EZVK, geprinte FFCAM-reservaties, Cat. 4 bril, hoofdlamp + reservebatterijen, lakenzak.',
   },
   {
     id: 'dag6',
     dateLabel: 'Do 22 jul',
-    title: 'Mont Blanc Dag 1 · Tête Rousse',
+    title: 'Mont Blanc Dag 1 · TMB & Tête Rousse',
     sceneId: 'montblanc',
     landmarkId: 'tete_rousse',
     routeId: 'mb_dag1',
     mood: 'day',
-    stats: '+800 hm · 2–2,5u · Slaaphoogte 3.167 m',
+    stats: 'Trein uit Saint-Gervais +800 hm klim · 3.167 m',
     sleep: 'Refuge de Tête Rousse (3.167 m)',
-    summary: "Met de Tramway du Mont-Blanc (TMB) omhoog naar Nid d'Aigle (2.372 m), dan rustig klimmen over morene en sneeuwvelden naar Refuge de Tête Rousse.",
+    summary: "Vanaf Saint-Gervais / Le Fayet met de Tramway du Mont-Blanc (TMB) via Bellevue naar Nid d'Aigle (2.372 m), daarna via de Rognes-haarspeldbochten naar Refuge de Tête Rousse.",
     tips: 'Hydrateer goed, eet koolhydraten en leg al het klimmateriaal voor morgenochtend (helm, stijgijzers, hoofdlamp) ’s avonds klaar.',
   },
   {
@@ -553,14 +578,14 @@ export const TRIP_DAYS = [
   {
     id: 'dag8',
     dateLabel: 'Za 24 jul',
-    title: 'TOPDAG · Mont Blanc (4.806 m)!',
+    title: 'TOPDAG · Mont Blanc (4.806 m)',
     sceneId: 'montblanc',
     landmarkId: 'mont_blanc',
     routeId: 'mb_dag3',
     mood: 'night',
     stats: '+970 hm / -2.435 hm · 10–13u · 2×2 teams',
     sleep: 'Chalet dal (of extra hutnacht optie)',
-    summary: '02:00 vertrek met hoofdlampen over Dôme du Goûter, Vallot en Arête des Bosses naar de top (4.806 m)! Daarna volledige afdaling terug naar Nid d’Aigle.',
+    summary: '02:00 vertrek met hoofdlampen over Dôme du Goûter, Vallot en Arête des Bosses naar de top (4.806 m)! Daarna volledige afdaling terug naar Nid d’Aigle en met de TMB naar Saint-Gervais.',
     tips: 'Houd op de Bosses-graat en tijdens de lange afdaling focus. Haal de laatste TMB-trein (of boek vooraf 1 extra nacht in Goûter/Tête Rousse).',
   },
   {

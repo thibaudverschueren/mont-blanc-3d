@@ -6,15 +6,16 @@ import { RouteManager } from './routeRenderer.js';
 import { WeatherFX } from './weatherFX.js';
 
 /**
- * Minimalistische WebGL 3D-controller met live atmosfeer (Sky Dome, wolken/mist,
- * stuifsneeuw op de toppen, sneeuwval, mistdichtheid) & vloeiende Mac/iPhone besturing.
+ * Minimalistische WebGL 3D-controller met echte satelliet-fotorealistische DEM,
+ * live atmosfeer, nacht-dorpslichtjes en naadloze Mac/iPhone navigatie.
  */
 
 export class AlpineViewer {
-  constructor({ container, labelsContainer, demPack, scenesConfig, onLandmarkSelect, onCanvasTap }) {
+  constructor({ container, labelsContainer, demPack, realRoutes, scenesConfig, onLandmarkSelect, onCanvasTap }) {
     this.container = container;
     this.labelsContainer = labelsContainer;
     this.demPack = demPack;
+    this.realRoutes = realRoutes || {};
     this.scenesConfig = scenesConfig;
     this.onLandmarkSelect = onLandmarkSelect;
     this.onCanvasTap = onCanvasTap;
@@ -46,10 +47,10 @@ export class AlpineViewer {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xd6e8f7);
-    this.scene.fog = new THREE.FogExp2(0xd6e8f7, 0.0020);
+    this.scene.fog = new THREE.FogExp2(0xd6e8f7, 0.0018);
 
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.3, 800);
-    this.camera.position.set(-52, 46, 68);
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.3, 850);
+    this.camera.position.set(-64, 42, 64);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(w, h);
@@ -71,9 +72,9 @@ export class AlpineViewer {
       TWO: THREE.TOUCH.DOLLY_PAN,
     };
     this.controls.maxPolarAngle = Math.PI * 0.48;
-    this.controls.minDistance = 6.5;
-    this.controls.maxDistance = 155;
-    this.controls.target.set(2, 16, -2);
+    this.controls.minDistance = 5.5;
+    this.controls.maxDistance = 175;
+    this.controls.target.set(-4, 14, -2);
 
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -85,16 +86,16 @@ export class AlpineViewer {
     this.hemiLight = new THREE.HemisphereLight(0xf0f8ff, 0x3b4d63, 1.05);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfffaf0, 2.25);
+    this.sunLight = new THREE.DirectionalLight(0xfffaf0, 2.2);
     this.sunLight.position.set(-64, 86, 56);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 250;
-    this.sunLight.shadow.camera.left = -80;
-    this.sunLight.shadow.camera.right = 80;
-    this.sunLight.shadow.camera.top = 80;
-    this.sunLight.shadow.camera.bottom = -80;
+    this.sunLight.shadow.camera.far = 260;
+    this.sunLight.shadow.camera.left = -88;
+    this.sunLight.shadow.camera.right = 88;
+    this.sunLight.shadow.camera.top = 88;
+    this.sunLight.shadow.camera.bottom = -88;
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight);
 
@@ -160,7 +161,7 @@ export class AlpineViewer {
         if (terrHits.length > 0) {
           const hitPt = terrHits[0].point.clone();
           const dirToCam = this.camera.position.clone().sub(this.controls.target);
-          const nextDist = Math.max(10, dirToCam.length() * 0.55);
+          const nextDist = Math.max(8, dirToCam.length() * 0.52);
           dirToCam.setLength(nextDist);
           this.flyTo(hitPt.clone().add(dirToCam), hitPt);
           return;
@@ -191,14 +192,13 @@ export class AlpineViewer {
       const dem = this.demPack[sceneId];
       const terrain = new TerrainModel(sceneId, dem);
       const arch = new ArchitecturalManager(terrain, cfg);
-      const routes = new RouteManager(terrain, cfg);
+      const routes = new RouteManager(terrain, cfg, this.realRoutes);
 
       const rootGroup = new THREE.Group();
       rootGroup.add(terrain.group);
       rootGroup.add(arch.group);
       rootGroup.add(routes.group);
 
-      // Compute high ridge anchors for summit spindrift plumes
       const ridgePts = cfg.landmarks
         .filter((l) => l.type === 'summit' || l.id === 'dome_du_gouter' || l.id === 'vallot' || l.id === 'glacier_gp')
         .map((l) => terrain.latLonToWorld(l.lat, l.lon, 0.2));
@@ -250,6 +250,11 @@ export class AlpineViewer {
     }
   }
 
+  findProgressForLandmark(lm) {
+    if (!this.activeModel || !lm) return 0;
+    return this.activeModel.routes.findNearestProgress(lm.lat, lm.lon);
+  }
+
   selectLandmark(landmarkId, fly = true, zoomFactor = 1.0) {
     if (!this.activeModel) return;
     const lm = this.activeModel.cfg.landmarks.find((l) => l.id === landmarkId);
@@ -260,8 +265,8 @@ export class AlpineViewer {
     }
 
     if (fly) {
-      const targetPos = this.activeModel.terrain.latLonToWorld(lm.lat, lm.lon, 0.8);
-      const offset = lm.camOffset || [-14, 10, 14];
+      const targetPos = this.activeModel.terrain.latLonToWorld(lm.lat, lm.lon, 0.7);
+      const offset = lm.camOffset || [-13, 9, 13];
       const camPos = targetPos.clone().add(new THREE.Vector3(...offset).multiplyScalar(zoomFactor));
       this.flyTo(camPos, targetPos);
     }
@@ -330,9 +335,10 @@ export class AlpineViewer {
     const w = this.weatherState;
     const cloud = Math.max(0, Math.min(1, (w?.cloudCover ?? 0) / 100));
     const visM = w?.visibilityM ?? 25000;
-    const visFogBoost = visM < 5000 ? (1 - visM / 5000) * 0.0052 : 0;
+    const visFogBoost = visM < 5000 ? (1 - visM / 5000) * 0.0048 : 0;
 
     let horizonHex = 0xd6e8f7;
+    let nightFactor = 0.0;
 
     if (mood === 'day') {
       const clearHoriz = new THREE.Color(0xd6e8f7);
@@ -341,7 +347,7 @@ export class AlpineViewer {
       horizonHex = clearHoriz.getHex();
 
       this.scene.background.setHex(horizonHex);
-      this.scene.fog = new THREE.FogExp2(horizonHex, 0.0018 + cloud * 0.0014 + visFogBoost);
+      this.scene.fog = new THREE.FogExp2(horizonHex, 0.0017 + cloud * 0.0013 + visFogBoost);
       this.hemiLight.color.setHex(0xf0f8ff);
       this.hemiLight.groundColor.setHex(0x475569);
       this.hemiLight.intensity = 1.08 - cloud * 0.25;
@@ -352,10 +358,11 @@ export class AlpineViewer {
       this.rimLight.intensity = 0.52 - cloud * 0.2;
       this.stars.visible = false;
       this.renderer.toneMappingExposure = 1.02 - cloud * 0.08;
+      nightFactor = 0.0;
     } else if (mood === 'alpenglow') {
       horizonHex = 0x5c3650;
       this.scene.background.setHex(horizonHex);
-      this.scene.fog = new THREE.FogExp2(horizonHex, 0.0022 + visFogBoost);
+      this.scene.fog = new THREE.FogExp2(horizonHex, 0.0020 + visFogBoost);
       this.hemiLight.color.setHex(0xfda4af);
       this.hemiLight.groundColor.setHex(0x1e1b4b);
       this.hemiLight.intensity = 0.78;
@@ -366,10 +373,11 @@ export class AlpineViewer {
       this.rimLight.intensity = 0.6;
       this.stars.visible = false;
       this.renderer.toneMappingExposure = 1.08;
+      nightFactor = 0.45;
     } else {
       horizonHex = 0x071224;
       this.scene.background.setHex(horizonHex);
-      this.scene.fog = new THREE.FogExp2(horizonHex, 0.0024 + visFogBoost);
+      this.scene.fog = new THREE.FogExp2(horizonHex, 0.0022 + visFogBoost);
       this.hemiLight.color.setHex(0x5278ad);
       this.hemiLight.groundColor.setHex(0x09111f);
       this.hemiLight.intensity = 0.55;
@@ -380,10 +388,12 @@ export class AlpineViewer {
       this.rimLight.intensity = 0.4;
       this.stars.visible = cloud < 0.75;
       this.renderer.toneMappingExposure = 1.15;
+      nightFactor = 1.0;
     }
 
     if (this.activeModel) {
       this.activeModel.terrain.setOvercast(cloud);
+      this.activeModel.terrain.setNightFactor(nightFactor);
     }
 
     this.weatherFX.updateAtmosphere({
@@ -419,13 +429,13 @@ export class AlpineViewer {
     const vec = new THREE.Vector3();
 
     const typePriority = {
-      summit: 7,
-      hut: 6,
-      hazard: 5,
-      shelter: 4,
-      transport: 3,
-      training: 2,
-      valley: 1,
+      summit: 8,
+      hut: 7,
+      hazard: 6,
+      shelter: 5,
+      transport: 4,
+      training: 3,
+      valley: 2,
       peak: 1,
     };
 
@@ -445,14 +455,14 @@ export class AlpineViewer {
       const y = (-vec.y * 0.5 + 0.5) * h;
       const padX = w < 640 ? 80 : 86;
       const x = Math.max(padX, Math.min(w - padX, rawX));
-      const inBounds = rawX > 20 && rawX < w - 20 && y > 68 && y < h - 108;
+      const inBounds = rawX > 16 && rawX < w - 16 && y > 68 && y < h - 108;
       const prio = (item.el.classList.contains('active') ? 20 : 0) + (typePriority[item.landmark.type] || 1);
       projected.push({ item, x, y, inBounds, prio });
     }
 
     projected.sort((a, b) => b.prio - a.prio);
     const placed = [];
-    const minDx = w < 640 ? 86 : 110;
+    const minDx = w < 640 ? 88 : 112;
 
     for (const p of projected) {
       if (!p.inBounds) {

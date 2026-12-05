@@ -11,32 +11,34 @@ import {
 } from './services/weatherService.js';
 import { AlpineViewer } from './scene/AlpineViewer.js';
 
-const ROUTE_STOPS = {
+const ROUTE_STOP_DEFS = {
   montblanc: [
-    { t: 0.0, id: 'nid_daigle', label: "Nid d'Aigle · 2.372 m" },
-    { t: 0.25, id: 'tete_rousse', label: 'Refuge de Tête Rousse · 3.167 m' },
-    { t: 0.37, id: 'grand_couloir', label: 'Grand Couloir · 3.340 m' },
-    { t: 0.48, id: 'gouter', label: 'Refuge du Goûter · 3.835 m' },
-    { t: 0.68, id: 'dome_du_gouter', label: 'Dôme du Goûter · 4.304 m' },
-    { t: 0.80, id: 'vallot', label: 'Abri Vallot · 4.362 m' },
-    { t: 1.0, id: 'mont_blanc', label: 'Top Mont Blanc · 4.806 m' },
+    { id: 'saint_gervais', label: 'Saint-Gervais (Start TMB) · 810 m' },
+    { id: 'bellevue', label: 'Bellevue (TMB) · 1.794 m' },
+    { id: 'nid_daigle', label: "Nid d'Aigle (Start Klim) · 2.372 m" },
+    { id: 'baraque_rognes', label: 'Baraque des Rognes · 2.768 m' },
+    { id: 'tete_rousse', label: 'Refuge de Tête Rousse · 3.167 m' },
+    { id: 'grand_couloir', label: 'Grand Couloir · 3.340 m' },
+    { id: 'gouter', label: 'Refuge du Goûter · 3.835 m' },
+    { id: 'dome_du_gouter', label: 'Dôme du Goûter · 4.304 m' },
+    { id: 'vallot', label: 'Abri Vallot · 4.362 m' },
+    { id: 'mont_blanc', label: 'Top Mont Blanc · 4.806 m' },
   ],
   granparadiso: [
-    { t: 0.0, id: 'pont', label: 'Pont (Valsavarenche) · 1.960 m' },
-    { t: 0.44, id: 'vittorio', label: 'Rif. Vittorio Emanuele II · 2.735 m' },
-    { t: 0.72, id: 'glacier_gp', label: 'Gletsjer & Schiena d’Asino · 3.450 m' },
-    { t: 1.0, id: 'gran_paradiso', label: 'Top Gran Paradiso · 4.061 m' },
+    { id: 'pont', label: 'Pont (Valsavarenche) · 1.960 m' },
+    { id: 'vittorio', label: 'Rif. Vittorio Emanuele II · 2.735 m' },
+    { id: 'glacier_gp', label: 'Gletsjer & Schiena d’Asino · 3.450 m' },
+    { id: 'gran_paradiso', label: 'Top Gran Paradiso · 4.061 m' },
   ],
   aiguilledutour: [
-    { t: 0.0, id: 'le_tour', label: 'Le Tour / Charamillon · 1.460 m' },
-    { t: 0.56, id: 'albert_1er', label: 'Refuge Albert 1er · 2.707 m' },
-    { t: 0.78, id: 'glacier_tour', label: 'Glacier du Tour · 3.050 m' },
-    { t: 1.0, id: 'aiguille_du_tour', label: 'Top Aiguille du Tour · 3.540 m' },
+    { id: 'le_tour', label: 'Le Tour / Charamillon · 1.460 m' },
+    { id: 'albert_1er', label: 'Refuge Albert 1er · 2.707 m' },
+    { id: 'glacier_tour', label: 'Glacier du Tour · 3.050 m' },
+    { id: 'aiguille_du_tour', label: 'Top Aiguille du Tour · 3.540 m' },
   ],
 };
 
 async function bootstrap() {
-  // Inject crisp monochrome SVG icons (zero emojis)
   document.getElementById('ico-mountain').innerHTML = ICONS.mountain;
   document.getElementById('ico-caret').innerHTML = ICONS.chevronDown;
   document.getElementById('ico-temp').innerHTML = ICONS.thermometer;
@@ -56,8 +58,9 @@ async function bootstrap() {
   document.getElementById('btn-play-route').innerHTML = ICONS.play;
 
   const demPromise = fetch('./data/dem-pack.json').then((r) => r.json());
+  const routesPromise = fetch('./data/real-routes.json').then((r) => r.json()).catch(() => ({}));
   const liveWeatherPromise = fetchLiveWeather('montblanc');
-  const [demPack, initialLiveWeather] = await Promise.all([demPromise, liveWeatherPromise]);
+  const [demPack, realRoutes, initialLiveWeather] = await Promise.all([demPromise, routesPromise, liveWeatherPromise]);
 
   const appEl = document.getElementById('app');
   const loadingVeil = document.getElementById('loading-veil');
@@ -124,6 +127,7 @@ async function bootstrap() {
   const scrubberDots = document.getElementById('scrubber-dots');
 
   let weatherCache = { montblanc: initialLiveWeather };
+  let computedStops = {};
   let weatherMode = 'live';
   let snowMultiplier = 1.0;
   let currentMood = 'day';
@@ -217,7 +221,6 @@ async function bootstrap() {
       <div class="stat-row"><span class="stat-name">Neerslag / Sneeuwval</span><span class="stat-val">${wState.snowfall} cm/u</span></div>
     `;
 
-    // Drive BOTH terrain snow depth shader AND live atmosphere/clouds/spindrift/snowfall
     viewer.setSnowDepths(getShaderSnowUniforms(wState, snowMultiplier));
     viewer.setWeatherState(wState);
 
@@ -254,7 +257,7 @@ async function bootstrap() {
     hutSheet.classList.remove('hidden');
     labelsLayer.classList.add('mobile-sheet-open');
 
-    const stops = ROUTE_STOPS[viewer.currentSceneId] || [];
+    const stops = computedStops[viewer.currentSceneId] || [];
     const match = stops.find((s) => s.id === lm.id);
     if (match) {
       simProgress = match.t;
@@ -268,13 +271,26 @@ async function bootstrap() {
     container: document.getElementById('canvas-container'),
     labelsContainer: labelsLayer,
     demPack,
+    realRoutes,
     scenesConfig: SCENES,
     onLandmarkSelect: (lm) => openHutSheet(lm),
     onCanvasTap: () => closeAllPopovers(),
   });
 
+  const buildStopsForScene = (sceneId) => {
+    if (computedStops[sceneId]) return computedStops[sceneId];
+    const defs = ROUTE_STOP_DEFS[sceneId] || [];
+    const lms = SCENES[sceneId].landmarks;
+    computedStops[sceneId] = defs.map((d) => {
+      const lm = lms.find((l) => l.id === d.id);
+      const t = lm ? viewer.findProgressForLandmark(lm) : 0;
+      return { ...d, t };
+    });
+    return computedStops[sceneId];
+  };
+
   const renderScrubberDots = (sceneId) => {
-    const stops = ROUTE_STOPS[sceneId] || [];
+    const stops = buildStopsForScene(sceneId);
     scrubberDots.innerHTML = stops
       .map((s) => `<span class="scrubber-dot" style="left:${(s.t * 100).toFixed(1)}%"></span>`)
       .join('');
@@ -284,7 +300,7 @@ async function bootstrap() {
   };
 
   const updateDockLabelAtProgress = (t) => {
-    const stops = ROUTE_STOPS[viewer.currentSceneId] || [];
+    const stops = computedStops[viewer.currentSceneId] || [];
     if (stops.length === 0) return;
     let nearest = stops[0];
     let bestD = Infinity;
@@ -297,7 +313,7 @@ async function bootstrap() {
     }
     const sample = viewer.setSimulationProgress(t, followRoute);
     const liveElev = sample ? `${Math.round(sample.elev).toLocaleString('nl-BE')} m` : '';
-    dockStepTitle.textContent = bestD < 0.08 ? nearest.label : `Op route · ${liveElev}`;
+    dockStepTitle.textContent = bestD < 0.055 ? nearest.label : `Op route · ${liveElev}`;
   };
 
   const switchScene = async (sceneId, immediateCam = false) => {
@@ -330,7 +346,6 @@ async function bootstrap() {
     icoMood.innerHTML = mood === 'day' ? ICONS.sun : mood === 'alpenglow' ? ICONS.sunset : ICONS.moon;
   };
 
-  // Top Bar Events
   btnMountain.addEventListener('click', (e) => {
     e.stopPropagation();
     togglePopover(popMountain, btnMountain);
@@ -437,7 +452,7 @@ async function bootstrap() {
   });
 
   const stepAlongStops = (dir) => {
-    const stops = ROUTE_STOPS[viewer.currentSceneId] || [];
+    const stops = computedStops[viewer.currentSceneId] || [];
     if (stops.length === 0) return;
 
     let curIdx = 0;
@@ -478,7 +493,7 @@ async function bootstrap() {
     if (!isPlaying) return;
     const dt = Math.min(0.05, (now - lastPlayTime) / 1000);
     lastPlayTime = now;
-    simProgress += dt * 0.06;
+    simProgress += dt * 0.045;
     if (simProgress >= 1) simProgress = 0;
     routeScrubber.value = Math.round(simProgress * 1000);
     updateDockLabelAtProgress(simProgress);
