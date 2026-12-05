@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Mont Blanc · 1:1 3D Route &amp; Live Weer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app" data-theme="day">
+      <!-- Full-bleed 1:1 3D Mountain Viewport -->
+      <div id="canvas-container"></div>
+
+      <!-- Minimal Floating Hut & Peak Pins -->
+      <div id="labels-layer"></div>
+
+      <!-- Ultra-Minimalist Monochrome Top Pills (Zero Emoji) -->
+      <header class="top-bar">
+        <button class="glass-pill mountain-pill" id="btn-mountain" aria-expanded="false">
+          <span class="pill-ico" id="ico-mountain"></span>
+          <span class="pill-label" id="active-mountain-label">Mont Blanc</span>
+          <span class="pill-sub" id="active-mountain-elev">4.806m</span>
+          <span class="pill-caret" id="ico-caret"></span>
+        </button>
+
+        <div class="icon-pills">
+          <button class="glass-pill metric-pill" id="btn-temp" data-popover="pop-temp" title="Temperatuur &amp; Hoogte">
+            <span class="pill-ico" id="ico-temp"></span>
+            <span class="pill-val" id="val-temp">--°</span>
+          </button>
+
+          <button class="glass-pill metric-pill" id="btn-snow" data-popover="pop-snow" title="Sneeuwhoogte &amp; Sneeuwdek">
+            <span class="pill-ico" id="ico-snow"></span>
+            <span class="pill-val" id="val-snow">--</span>
+          </button>
+
+          <button class="glass-pill metric-pill" id="btn-wind" data-popover="pop-wind" title="Wind &amp; Gevoelstemp">
+            <span class="pill-ico" id="ico-wind"></span>
+            <span class="pill-val" id="val-wind">--</span>
+          </button>
+
+          <button class="glass-pill metric-pill" id="btn-weather" data-popover="pop-weather" title="Live Weer &amp; Simulaties">
+            <span class="pill-ico" id="ico-cloud"></span>
+            <span class="pill-val" id="val-cloud">--%</span>
+          </button>
+
+          <button class="glass-pill icon-only-pill" id="btn-plan" data-popover="pop-plan" title="Ons Plan (17–25 jul)">
+            <span class="pill-ico" id="ico-calendar"></span>
+          </button>
+
+          <button class="glass-pill icon-only-pill" id="btn-mood" title="Wissel licht: Dag / Alpenglow / Nacht">
+            <span class="pill-ico" id="ico-mood"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Popovers -->
+      <div class="popover glass-card hidden" id="pop-mountain">
+        <div class="pop-header">
+          <span class="pop-title">Massief (1:1 Schaal)</span>
+        </div>
+        <div class="pop-list" id="mountain-options">
+          <button class="pop-row active" data-scene="montblanc">
+            <span>Mont Blanc · Goûter-route</span>
+            <span class="pop-badge">4.806 m</span>
+          </button>
+          <button class="pop-row" data-scene="granparadiso">
+            <span>Gran Paradiso (Acclimatisatie B)</span>
+            <span class="pop-badge">4.061 m</span>
+          </button>
+          <button class="pop-row" data-scene="aiguilledutour">
+            <span>Aiguille du Tour (Acclimatisatie A)</span>
+            <span class="pop-badge">3.540 m</span>
+          </button>
+        </div>
+        <div class="pop-divider"></div>
+        <div class="pop-actions-row">
+          <button class="chip-btn" id="btn-toggle-contours"></button>
+          <button class="chip-btn" id="btn-reset-view"></button>
+        </div>
+      </div>
+
+      <div class="popover glass-card hidden" id="pop-temp">
+        <div class="pop-header">
+          <span class="pop-title">Temperatuur per Hoogte</span>
+          <span class="pop-tag" id="temp-source-tag">Live</span>
+        </div>
+        <div class="stat-rows" id="temp-rows"></div>
+        <div class="pop-footer-note" id="freezing-note">Vorstgrens (0°C): -- m</div>
+      </div>
+
+      <div class="popover glass-card hidden" id="pop-snow">
+        <div class="pop-header">
+          <span class="pop-title">Sneeuwdek op de Berg</span>
+          <span class="pop-tag" id="snow-source-tag">Live</span>
+        </div>
+        <div class="slider-block">
+          <div class="slider-label-row">
+            <span>Sneeuwdikte schaal</span>
+            <strong id="snow-mult-label">100%</strong>
+          </div>
+          <input type="range" id="snow-slider" min="0" max="150" value="100" step="5" />
+        </div>
+        <div class="stat-rows" id="snow-rows"></div>
+        <div class="pop-footer-note">Fysieke afschuiving: steile rotswanden blijven zichtbaar naargelang de sneeuwdiepte.</div>
+      </div>
+
+      <div class="popover glass-card hidden" id="pop-wind">
+        <div class="pop-header">
+          <span class="pop-title">Wind &amp; Stuifsneeuw</span>
+          <span class="pop-tag" id="wind-cond-tag">--</span>
+        </div>
+        <div class="stat-rows" id="wind-rows"></div>
+        <div class="pop-warn-note">
+          <strong>Grand Couloir:</strong> altijd vroeg bij vorst één voor één oversteken.
+        </div>
+      </div>
+
+      <div class="popover glass-card hidden" id="pop-weather">
+        <div class="pop-header">
+          <span class="pop-title">Weer op de Berg</span>
+          <span class="pop-tag" id="weather-live-tag">Live</span>
+        </div>
+        <div class="pop-list" id="weather-presets">
+          <button class="pop-row active" data-wmode="live">
+            <span>Nu · Live (Open-Meteo)</span>
+            <span class="pop-badge" id="badge-live-cond">--</span>
+          </button>
+          <button class="pop-row" data-wmode="july">
+            <span>Juli 2027 · Helder</span>
+            <span class="pop-badge">Zomer</span>
+          </button>
+          <button class="pop-row" data-wmode="storm">
+            <span>Sneeuwstorm</span>
+            <span class="pop-badge">68 km/u</span>
+          </button>
+          <button class="pop-row" data-wmode="whiteout">
+            <span>Whiteout / Mist</span>
+            <span class="pop-badge">650 m zicht</span>
+          </button>
+        </div>
+        <div class="pop-divider"></div>
+        <div class="stat-rows" id="weather-summary-rows"></div>
+      </div>
+
+      <div class="popover glass-card hidden" id="pop-plan">
+        <div class="pop-header">
+          <span class="pop-title">Planning · 17–25 Juli 2027 (4 man)</span>
+        </div>
+        <div class="plan-pop-list" id="plan-pop-list"></div>
+      </div>
+
+      <!-- Compact Hut Sheet (Only when clicking a hut/pin) -->
+      <aside class="hut-sheet glass-card hidden" id="hut-sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-top">
+          <div>
+            <span class="sheet-badge" id="sheet-badge">Berghut</span>
+            <h3 id="sheet-title">Refuge du Goûter</h3>
+          </div>
+          <button class="close-circle" id="sheet-close" aria-label="Sluiten"></button>
+        </div>
+
+        <div class="sheet-live-strip" id="sheet-live-strip"></div>
+        <p class="sheet-desc" id="sheet-desc"></p>
+
+        <div class="sheet-tips" id="sheet-tips"></div>
+
+        <div class="sheet-actions">
+          <button class="action-secondary" id="sheet-zoom-btn"></button>
+          <button class="action-primary" id="sheet-next-btn"></button>
+        </div>
+      </aside>
+
+      <!-- Sleek Floating Bottom Route Navigator Pill -->
+      <nav class="route-dock glass-card" id="route-dock" aria-label="Routenavigatie">
+        <div class="dock-meta">
+          <div class="dock-step-title" id="dock-step-title">Nid d'Aigle · 2.372 m</div>
+          <button class="follow-chip active" id="btn-follow-route">Volg route</button>
+        </div>
+        <div class="dock-controls">
+          <button class="nav-arrow" id="btn-prev-step" title="Vorige stap langs route"></button>
+          <div class="scrubber-wrap">
+            <input type="range" id="route-scrubber" min="0" max="1000" value="0" aria-label="Voortgang langs route" />
+            <div class="scrubber-dots" id="scrubber-dots"></div>
+          </div>
+          <button class="nav-arrow" id="btn-next-step" title="Volgende stap langs route"></button>
+          <button class="play-circle" id="btn-play-route" title="Vlucht langs route"></button>
+        </div>
+      </nav>
+
+      <!-- Minimal Loading Veil -->
+      <div class="loading-veil" id="loading-veil">
+        <div class="loading-pill glass-card">
+          <div class="spinner"></div>
+          <span>1:1 Reliëf &amp; live weer laden</span>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
