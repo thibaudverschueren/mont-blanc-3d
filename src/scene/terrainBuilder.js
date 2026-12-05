@@ -58,6 +58,7 @@ export class TerrainModel {
       uSnowTop: { value: 350.0 },
       uOvercast: { value: 0.0 },
       uNightFactor: { value: 0.0 },
+      uAlpenglowFactor: { value: 0.0 },
       uHalfSize: { value: new THREE.Vector2(this.worldW * 0.5, this.worldD * 0.5) },
       uContours: { value: 0.0 },
     };
@@ -98,6 +99,16 @@ export class TerrainModel {
     return new THREE.Vector3(x, y, z);
   }
 
+  worldToSurfaceY(x, z) {
+    const { latMin, latMax, lonMin, lonMax } = this.bounds;
+    const nx = x / this.worldW + 0.5;
+    const nz = z / this.worldD + 0.5;
+    const lon = lonMin + Math.max(0, Math.min(1, nx)) * (lonMax - lonMin);
+    const lat = latMax - Math.max(0, Math.min(1, nz)) * (latMax - latMin);
+    const elev = this.sampleElevation(lat, lon);
+    return (elev - this.minElev) * this.metersToWorld;
+  }
+
   setSnowDepths(snowArr) {
     if (!Array.isArray(snowArr) || snowArr.length < 5) return;
     this.shaderUniforms.uSnowLow.value = snowArr[0];
@@ -113,6 +124,10 @@ export class TerrainModel {
 
   setNightFactor(val) {
     this.shaderUniforms.uNightFactor.value = Math.max(0, Math.min(1, val));
+  }
+
+  setAlpenglowFactor(val) {
+    this.shaderUniforms.uAlpenglowFactor.value = Math.max(0, Math.min(1, val));
   }
 
   setShowContours(show) {
@@ -179,6 +194,7 @@ export class TerrainModel {
           uniform float uSnowTop;
           uniform float uOvercast;
           uniform float uNightFactor;
+          uniform float uAlpenglowFactor;
           uniform vec2 uHalfSize;
           uniform float uContours;
           varying float vElevM;
@@ -250,37 +266,55 @@ export class TerrainModel {
           vec2 wp = vTerrainWorldPos.xz;
           float nLarge = fbm(wp * 0.14);
           float rockStrata = ridgedRock(wp * 1.6 + vec2(vElevM * 0.004, 0.0));
-          float sastrugi = vnoise(vec2(wp.x * 1.7 + wp.y * 0.7, wp.y * 3.2));
+          float fineRock = ridgedRock(wp * 4.4 - vec2(0.0, vElevM * 0.003));
+          float microGrain = vnoise(wp * 11.5);
+          float sastrugi = vnoise(vec2(wp.x * 2.1 + wp.y * 0.8, wp.y * 3.8));
 
-          // Enhance crispness of real summer satellite photo
+          // Enhance crispness & micro-texture of summer satellite terrain
           float satLuma = dot(satCol, vec3(0.299, 0.587, 0.114));
-          vec3 satVivid = mix(vec3(satLuma), satCol, 1.18);
-          satVivid = clamp(pow(max(satVivid, vec3(0.001)), vec3(0.96)), 0.0, 1.0);
+          vec3 satVivid = mix(vec3(satLuma), satCol, 1.24);
+          satVivid = clamp(pow(max(satVivid, vec3(0.001)), vec3(0.95)), 0.0, 1.0);
+          float graniteDetail = mix(0.84, 1.18, fineRock * 0.65 + microGrain * 0.35);
+          satVivid *= mix(1.0, graniteDetail, smoothstep(20.0, 44.0, slopeDeg));
 
           // Live Open-Meteo snow accumulation over satellite terrain
           float snowCm = sampleSnowCm(vElevM + (nLarge - 0.5) * 130.0);
-          float depthCover = smoothstep(5.0, 48.0, snowCm);
-          float maxHoldSlope = mix(31.0, 58.0, clamp(snowCm / 260.0, 0.0, 1.0));
+          float depthCover = smoothstep(5.0, 46.0, snowCm);
+          float maxHoldSlope = mix(32.0, 58.0, clamp(snowCm / 260.0, 0.0, 1.0));
           float slopeHold = 1.0 - smoothstep(maxHoldSlope - 7.5, maxHoldSlope + 4.5, slopeDeg + (rockStrata - 0.5) * 9.5);
           float southAspect = clamp(nReal.z * 0.5 + 0.5, 0.0, 1.0);
           float aspectMelt = smoothstep(8.0, 54.0, snowCm - southAspect * 16.0);
-          float freshSnowMask = clamp(depthCover * slopeHold * (0.45 + 0.55 * aspectMelt), 0.0, 1.0);
+          float freshSnowMask = clamp(depthCover * slopeHold * (0.46 + 0.54 * aspectMelt), 0.0, 1.0);
 
           // Keep dark steep satellite rock exposed even in deep snow
-          float rockProtect = smoothstep(38.0, 52.0, slopeDeg) * (1.0 - smoothstep(0.45, 0.75, satLuma));
-          freshSnowMask *= (1.0 - rockProtect * 0.65);
+          float rockProtect = smoothstep(37.0, 52.0, slopeDeg) * (1.0 - smoothstep(0.45, 0.75, satLuma));
+          freshSnowMask *= (1.0 - rockProtect * 0.68);
 
-          vec3 snowTint = mix(vec3(0.81, 0.88, 0.96), vec3(0.97, 0.985, 1.0), clamp(0.5 + nReal.y * 0.5, 0.0, 1.0));
+          // Subtle glacial blue ice exposure in mid-high crevasse & serac zones (2200m - 4150m)
+          float glacierElevMask = smoothstep(2050.0, 2550.0, vElevM) * (1.0 - smoothstep(3850.0, 4350.0, vElevM));
+          float seracZone = smoothstep(0.56, 0.34, cavityAO) * smoothstep(18.0, 40.0, slopeDeg);
+          float glacierIceMask = glacierElevMask * seracZone * smoothstep(0.32, 0.68, satLuma);
+
+          vec3 snowTint = mix(vec3(0.79, 0.87, 0.96), vec3(0.975, 0.988, 1.0), clamp(0.48 + nReal.y * 0.52, 0.0, 1.0));
+          snowTint = mix(snowTint, vec3(0.46, 0.73, 0.91), glacierIceMask * 0.55);
           vec3 finalAlbedo = mix(satVivid, snowTint, freshSnowMask * 0.92);
 
           // Sculptural topographic cavity AO from z14 DEM
-          float aoFactor = mix(0.70, 1.06, cavityAO);
+          float aoFactor = mix(0.66, 1.08, cavityAO);
           finalAlbedo *= aoFactor;
           finalAlbedo = mix(finalAlbedo, finalAlbedo * vec3(0.90, 0.92, 0.95), uOvercast * 0.42);
 
           // Estimate snow/ice roughness factor
           float satSnowLikelihood = smoothstep(0.42, 0.72, satLuma) * (1.0 - smoothstep(35.0, 52.0, slopeDeg));
           float snowSurf = max(freshSnowMask, satSnowLikelihood);
+
+          // Subtle crisp alpenglow rose-gold kiss on sunlit upper peaks above 2800m
+          if (uAlpenglowFactor > 0.02) {
+            float glowAlt = smoothstep(2600.0, 3900.0, vElevM);
+            float sunFacing = clamp(dot(nReal, normalize(vec3(0.72, 0.32, 0.55))), 0.0, 1.0);
+            vec3 glowTint = mix(finalAlbedo, finalAlbedo * vec3(1.16, 0.86, 0.80) + vec3(0.09, 0.03, 0.025), glowAlt * sunFacing);
+            finalAlbedo = mix(finalAlbedo, glowTint, uAlpenglowFactor * 0.85);
+          }
 
           if (uContours > 0.5) {
             float f100 = abs(fract(vElevM / 100.0 + 0.5) - 0.5) / max(0.0001, fwidth(vElevM / 100.0));
@@ -295,31 +329,43 @@ export class TerrainModel {
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-          // Subtle warm village lights in valley towns (Saint-Gervais, Les Houches, Chamonix) at night/alpenglow
+          // Crisp sunlit snow micro-glint (clear days)
+          if (snowSurf > 0.45 && uOvercast < 0.65 && uNightFactor < 0.5) {
+            float glintNoise = hash21(floor(wp * 26.0));
+            float sparkleMask = smoothstep(0.965, 0.996, glintNoise) * clamp(nReal.y, 0.0, 1.0);
+            totalEmissiveRadiance += vec3(0.95, 0.98, 1.0) * sparkleMask * (1.0 - uOvercast) * 0.22;
+          }
+          // Warm village lights in valley towns (Saint-Gervais, Les Houches, Chamonix) at night/alpenglow
           if (uNightFactor > 0.02 && vElevM < 1320.0 && slopeDeg < 15.0) {
             float roofOrRoad = smoothstep(0.20, 0.52, satLuma);
             float townPatch = smoothstep(0.45, 0.72, fbm(wp * 0.42));
             float sparkle = smoothstep(0.74, 0.94, vnoise(wp * 4.8));
             float lightAmt = roofOrRoad * townPatch * sparkle * uNightFactor;
-            totalEmissiveRadiance += vec3(1.0, 0.70, 0.30) * lightAmt * 1.45;
+            totalEmissiveRadiance += vec3(1.0, 0.70, 0.30) * lightAmt * 1.55;
           }`
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-          float baseRough = mix(0.86, 0.68, uOvercast * 0.5);
-          roughnessFactor = mix(baseRough, 0.44, snowSurf);`
+          float baseRough = mix(0.84, 0.68, uOvercast * 0.5);
+          roughnessFactor = mix(baseRough, 0.38, snowSurf);`
         )
         .replace(
           '#include <normal_fragment_begin>',
           `#include <normal_fragment_begin>
-          float eps = 0.045;
-          float h0 = mix(ridgedRock(wp * 1.6) * 0.45, sastrugi * 0.18, snowSurf);
-          float hx = mix(ridgedRock((wp + vec2(eps, 0.0)) * 1.6) * 0.45, vnoise(vec2((wp.x + eps) * 1.7 + wp.y * 0.7, wp.y * 3.2)) * 0.18, snowSurf);
-          float hz = mix(ridgedRock((wp + vec2(0.0, eps)) * 1.6) * 0.45, vnoise(vec2(wp.x * 1.7 + (wp.y + eps) * 0.7, (wp.y + eps) * 3.2)) * 0.18, snowSurf);
+          float eps = 0.04;
+          float rockFn0 = ridgedRock(wp * 1.6) * 0.36 + ridgedRock(wp * 4.4) * 0.24;
+          float rockFnx = ridgedRock((wp + vec2(eps, 0.0)) * 1.6) * 0.36 + ridgedRock((wp + vec2(eps, 0.0)) * 4.4) * 0.24;
+          float rockFnz = ridgedRock((wp + vec2(0.0, eps)) * 1.6) * 0.36 + ridgedRock((wp + vec2(0.0, eps)) * 4.4) * 0.24;
+          float snowFn0 = sastrugi * 0.16;
+          float snowFnx = vnoise(vec2((wp.x + eps) * 2.1 + wp.y * 0.8, wp.y * 3.8)) * 0.16;
+          float snowFnz = vnoise(vec2(wp.x * 2.1 + (wp.y + eps) * 0.8, (wp.y + eps) * 3.8)) * 0.16;
+          float h0 = mix(rockFn0, snowFn0, snowSurf);
+          float hx = mix(rockFnx, snowFnx, snowSurf);
+          float hz = mix(rockFnz, snowFnz, snowSurf);
           float gx = (hx - h0) / eps;
           float gz = (hz - h0) / eps;
-          float bumpStrength = mix(0.14, 0.038, snowSurf);
+          float bumpStrength = mix(0.18, 0.042, snowSurf);
           vec3 worldNormalBumped = normalize(nReal - vec3(gx, 0.0, gz) * bumpStrength);
           normal = normalize(mat3(viewMatrix) * worldNormalBumped);`
         )

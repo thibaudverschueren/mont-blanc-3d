@@ -116,8 +116,8 @@ export class RouteManager {
       const mat = new THREE.MeshStandardMaterial({
         color: r.color,
         emissive: r.color,
-        emissiveIntensity: isCable ? 0.35 : isRail ? 0.28 : 0.48,
-        roughness: 0.3,
+        emissiveIntensity: isCable ? 0.38 : isRail ? 0.34 : 0.56,
+        roughness: 0.26,
         transparent: true,
         opacity: 0.96,
       });
@@ -125,9 +125,9 @@ export class RouteManager {
 
       const casingGeo = new THREE.TubeGeometry(curve, tubularSegments, casingRadius, 7, false);
       const casingMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
+        color: isCable ? 0xf8fafc : 0x0f172a,
         transparent: true,
-        opacity: isCable ? 0.32 : isRail ? 0.42 : 0.58,
+        opacity: isCable ? 0.26 : isRail ? 0.24 : 0.28,
       });
       const casingMesh = new THREE.Mesh(casingGeo, casingMat);
 
@@ -154,6 +154,14 @@ export class RouteManager {
       entry.casingMesh.visible = isMain || isExtra;
       entry.isMain = isMain;
       entry.isExtra = isExtra;
+    }
+
+    // Compute stable open-valley viewing side from route's default scenic camera
+    const camCfg = profile.defaultCamera || this.config.defaultCamera;
+    if (camCfg && camCfg.pos && camCfg.target) {
+      this.scenicDir = new THREE.Vector3(camCfg.pos[0] - camCfg.target[0], 0, camCfg.pos[2] - camCfg.target[2]).normalize();
+    } else {
+      this.scenicDir = new THREE.Vector3(-0.7, 0, 0.7).normalize();
     }
 
     this.highlightRoute(null);
@@ -365,10 +373,10 @@ export class RouteManager {
       if (activeRouteId) {
         const isFocused = id === activeRouteId;
         entry.mat.opacity = isFocused ? 0.98 : 0.22;
-        entry.casingMat.opacity = isFocused ? 0.62 : 0.12;
+        entry.casingMat.opacity = isFocused ? 0.34 : 0.08;
       } else {
         entry.mat.opacity = entry.isExtra ? 0.45 : 0.96;
-        entry.casingMat.opacity = entry.isExtra ? 0.22 : 0.56;
+        entry.casingMat.opacity = entry.isExtra ? 0.14 : 0.28;
       }
     }
   }
@@ -407,18 +415,43 @@ export class RouteManager {
     if (!this.primaryCurve) return null;
     const clampedT = Math.max(0, Math.min(1, t));
     const pt = this.primaryCurve.getPointAt(clampedT);
-    const tan = this.primaryCurve.getTangentAt(clampedT);
-    const horiz = new THREE.Vector3(tan.x, 0, tan.z).normalize();
-    if (horiz.lengthSq() < 0.01) horiz.set(1, 0, 0);
 
-    const side = new THREE.Vector3(-horiz.z, 0, horiz.x);
+    // Wide macro heading stays inside [0, 0.5] on Heen and [0.5, 1.0] on Terug so hairpins never whip the camera!
+    const halfMin = clampedT < 0.5 ? 0.0 : 0.5;
+    const halfMax = clampedT < 0.5 ? 0.5 : 1.0;
+    const tBack = Math.max(halfMin, clampedT - 0.055);
+    const tFwd = Math.min(halfMax, clampedT + 0.055);
+    const pBack = this.primaryCurve.getPointAt(tBack);
+    const pFwd = this.primaryCurve.getPointAt(tFwd);
+
+    const macroHoriz = new THREE.Vector3(pFwd.x - pBack.x, 0, pFwd.z - pBack.z);
+    if (macroHoriz.lengthSq() < 0.01) {
+      macroHoriz.set(1, 0, 0);
+    } else {
+      macroHoriz.normalize();
+    }
+
+    // Choose the side perpendicular to macro trail that faces toward the open scenic valley
+    const leftSide = new THREE.Vector3(-macroHoriz.z, 0, macroHoriz.x);
+    const sideDot = this.scenicDir ? leftSide.dot(this.scenicDir) : 1;
+    const valleySide = sideDot >= 0 ? leftSide : leftSide.multiplyScalar(-1);
+
+    // Blend macro behind vector + open valley vantage so camera keeps constant cinematic framing without swinging behind peaks
+    const offsetDir = new THREE.Vector3()
+      .addScaledVector(macroHoriz, -0.58)
+      .addScaledVector(valleySide, 0.82)
+      .normalize();
+
     const camPos = pt
       .clone()
-      .addScaledVector(horiz, -11.5)
-      .addScaledVector(side, 8.8)
-      .add(new THREE.Vector3(0, 8.0, 0));
+      .addScaledVector(offsetDir, 10.6)
+      .add(new THREE.Vector3(0, 6.2, 0));
 
-    const lookAt = pt.clone().addScaledVector(horiz, 2.8).add(new THREE.Vector3(0, 0.5, 0));
+    // Guarantee terrain clearance so camera NEVER dips inside a mountain ridge
+    const groundY = this.terrain.worldToSurfaceY(camPos.x, camPos.z);
+    camPos.y = Math.max(camPos.y, groundY + 4.8);
+
+    const lookAt = pt.clone().addScaledVector(macroHoriz, 1.2).add(new THREE.Vector3(0, 0.55, 0));
     return { camPos, lookAt };
   }
 }

@@ -180,8 +180,41 @@ def douglas_peucker_m(pts, tol_m=8.0):
     return [pts[0], pts[-1]]
 
 
+def clean_route_spikes(pts):
+    """Remove V-shaped out-and-back spurs or off-trail sideways detours while preserving switchbacks."""
+    if len(pts) <= 2:
+        return pts
+    cleaned = [pts[0]]
+    for pt in pts[1:]:
+        if haversine_m(cleaned[-1][0], cleaned[-1][1], pt[0], pt[1]) > 3.0:
+            cleaned.append(pt)
+
+    changed = True
+    while changed and len(cleaned) > 3:
+        changed = False
+        for k in (1, 2, 3, 4):
+            i = 1
+            while i + k < len(cleaned):
+                p_prev = cleaned[i - 1]
+                p_next = cleaned[i + k]
+                path_len = sum(
+                    haversine_m(cleaned[j][0], cleaned[j][1], cleaned[j + 1][0], cleaned[j + 1][1])
+                    for j in range(i - 1, i + k)
+                )
+                direct = haversine_m(p_prev[0], p_prev[1], p_next[0], p_next[1])
+                if path_len > 75.0 and direct < 0.38 * path_len:
+                    del cleaned[i : i + k]
+                    changed = True
+                    break
+                i += 1
+            if changed:
+                break
+    return cleaned
+
+
 def chain_checkpoints(nodes, adj, used_list, checkpoints, fallback, snap_m=650.0, tol_m=8.0):
     full_pts = []
+    last_idx = len(checkpoints) - 2
     for i in range(len(checkpoints) - 1):
         a_lat, a_lon = checkpoints[i]
         b_lat, b_lon = checkpoints[i + 1]
@@ -189,9 +222,9 @@ def chain_checkpoints(nodes, adj, used_list, checkpoints, fallback, snap_m=650.0
         n_b, db = nearest_node(nodes, used_list, b_lat, b_lon, max_snap_m=snap_m)
         seg = shortest_path(nodes, adj, n_a, n_b)
         if seg and len(seg) >= 2:
-            if da > 35:
+            if i == 0 and 40 < da < 350:
                 seg = [(a_lat, a_lon)] + seg
-            if db > 35:
+            if i == last_idx and 40 < db < 350:
                 seg = seg + [(b_lat, b_lon)]
         else:
             seg = [(a_lat, a_lon), (b_lat, b_lon)]
@@ -203,7 +236,8 @@ def chain_checkpoints(nodes, adj, used_list, checkpoints, fallback, snap_m=650.0
     if len(full_pts) < 2:
         full_pts = list(fallback)
 
-    simplified = douglas_peucker_m(full_pts, tol_m=tol_m)
+    full_pts = clean_route_spikes(full_pts)
+    simplified = clean_route_spikes(douglas_peucker_m(full_pts, tol_m=tol_m))
     total_km = (
         sum(
             haversine_m(simplified[i][0], simplified[i][1], simplified[i + 1][0], simplified[i + 1][1])
@@ -299,7 +333,8 @@ def main():
             for p in seg:
                 if not pts or haversine_m(pts[-1][0], pts[-1][1], p[0], p[1]) > 2.5:
                     pts.append(p)
-        simp = douglas_peucker_m(pts, tol_m=tol_m)
+        pts = clean_route_spikes(pts)
+        simp = clean_route_spikes(douglas_peucker_m(pts, tol_m=tol_m))
         km = sum(haversine_m(simp[i][0], simp[i][1], simp[i + 1][0], simp[i + 1][1]) for i in range(len(simp) - 1)) / 1000.0
         return [[round(p[0], 6), round(p[1], 6)] for p in simp], km
 
@@ -314,8 +349,8 @@ def main():
     midi_arete = extract_way(1365542198, False)
     trois_monts_all = extract_way(244441181, False)  # (45.88018, 6.88998) -> Col du Mont Maudit
     # Cosmiques sits right alongside Col du Midi spur between point ~15 and Refuge des Cosmiques (45.87323, 6.88559)
-    tm_dag1_raw = [(45.878643, 6.887351)] + midi_arete + trois_monts_all[:10] + [(45.873232, 6.885593)]
-    tm_dag1_simp = douglas_peucker_m(tm_dag1_raw, tol_m=7.0)
+    tm_dag1_raw = clean_route_spikes([(45.878643, 6.887351)] + midi_arete + trois_monts_all[:10] + [(45.873232, 6.885593)])
+    tm_dag1_simp = clean_route_spikes(douglas_peucker_m(tm_dag1_raw, tol_m=7.0))
     tm_dag1_pts = [[round(p[0], 6), round(p[1], 6)] for p in tm_dag1_simp]
     tm_dag1_km = sum(haversine_m(tm_dag1_simp[i][0], tm_dag1_simp[i][1], tm_dag1_simp[i + 1][0], tm_dag1_simp[i + 1][1]) for i in range(len(tm_dag1_simp) - 1)) / 1000.0
 
@@ -324,7 +359,8 @@ def main():
     for wid in (130671452, 130671453, 130574539, 130574534, 130574537, 130574543):
         tm_dag2_raw.extend(extract_way(wid, False))
     tm_dag2_raw.append((45.83236, 6.86441))
-    tm_dag2_simp = douglas_peucker_m(tm_dag2_raw, tol_m=8.0)
+    tm_dag2_raw = clean_route_spikes(tm_dag2_raw)
+    tm_dag2_simp = clean_route_spikes(douglas_peucker_m(tm_dag2_raw, tol_m=8.0))
     tm_dag2_pts = [[round(p[0], 6), round(p[1], 6)] for p in tm_dag2_simp]
     tm_dag2_km = sum(haversine_m(tm_dag2_simp[i][0], tm_dag2_simp[i][1], tm_dag2_simp[i + 1][0], tm_dag2_simp[i + 1][1]) for i in range(len(tm_dag2_simp) - 1)) / 1000.0
 
@@ -334,8 +370,8 @@ def main():
         [45.9098, 6.8777],
         [45.901276, 6.885407],
     ]
-    gm_dag1_raw = [(45.901276, 6.885407)] + extract_way(37728989, True) + extract_way(117544137, True) + [(45.866568, 6.861247)]
-    gm_dag1_simp = douglas_peucker_m(gm_dag1_raw, tol_m=8.0)
+    gm_dag1_raw = clean_route_spikes([(45.901276, 6.885407)] + extract_way(37728989, True) + extract_way(117544137, True) + [(45.866568, 6.861247)])
+    gm_dag1_simp = clean_route_spikes(douglas_peucker_m(gm_dag1_raw, tol_m=8.0))
     gm_dag1_pts = [[round(p[0], 6), round(p[1], 6)] for p in gm_dag1_simp]
     gm_dag1_km = sum(haversine_m(gm_dag1_simp[i][0], gm_dag1_simp[i][1], gm_dag1_simp[i + 1][0], gm_dag1_simp[i + 1][1]) for i in range(len(gm_dag1_simp) - 1)) / 1000.0
 

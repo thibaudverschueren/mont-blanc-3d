@@ -1,64 +1,80 @@
 :root {
-  /* Apple Liquid Glass Light Palette */
-  --glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.62) 0%, rgba(241, 246, 252, 0.44) 100%);
-  --glass-solid-bg: rgba(248, 251, 255, 0.56);
-  --glass-border: rgba(255, 255, 255, 0.72);
-  --glass-outer-rim: rgba(15, 23, 42, 0.08);
-  --glass-specular: rgba(255, 255, 255, 0.92);
+  /* True Ultra-Transparent Apple Liquid Glass (Light / Snow) */
+  --glass-bg: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.11) 46%,
+    rgba(218, 236, 255, 0.24) 100%
+  );
+  --glass-pin-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.14) 100%);
+  --glass-border: rgba(255, 255, 255, 0.56);
+  --glass-specular: rgba(255, 255, 255, 0.94);
+  --glass-text-shadow: 0 1px 2px rgba(255, 255, 255, 0.52);
   --glass-shadow:
-    0 12px 36px rgba(15, 23, 42, 0.14),
-    0 2px 8px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+    0 12px 34px rgba(15, 23, 42, 0.13),
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.88),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.26),
+    inset 1px 0 1px rgba(255, 255, 255, 0.38),
+    inset -1px 0 1px rgba(147, 197, 253, 0.26);
   --glass-pill-shadow:
     0 6px 20px rgba(15, 23, 42, 0.11),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.90),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.24);
 
   --text-main: #0f172a;
-  --text-sub: #475569;
-  --surface-muted: rgba(255, 255, 255, 0.42);
-  --surface-tile: rgba(255, 255, 255, 0.54);
-  --surface-hover: rgba(255, 255, 255, 0.72);
+  --text-sub: #334155;
+  --surface-muted: rgba(255, 255, 255, 0.18);
+  --surface-tile: rgba(255, 255, 255, 0.24);
+  --surface-hover: rgba(255, 255, 255, 0.38);
   --accent: #0f172a;
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(15, 23, 42, 0.09);
-  --divider: rgba(15, 23, 42, 0.085);
-  --heen-color: #d97706;
-  --heen-bg: rgba(245, 158, 11, 0.16);
-  --terug-color: #0284c7;
-  --terug-bg: rgba(14, 165, 233, 0.16);
+  --accent-soft: rgba(15, 23, 42, 0.12);
+  --divider: rgba(255, 255, 255, 0.38);
+  --tile-border: rgba(255, 255, 255, 0.42);
+  --heen-color: #b45309;
+  --heen-bg: rgba(245, 158, 11, 0.20);
+  --terug-color: #0369a1;
+  --terug-bg: rgba(14, 165, 233, 0.20);
 }
 
 [data-theme='alpenglow'],
 [data-theme='night'] {
-  /* Apple Liquid Glass Dark Palette */
-  --glass-bg: linear-gradient(155deg, rgba(24, 34, 52, 0.64) 0%, rgba(12, 18, 30, 0.50) 100%);
-  --glass-solid-bg: rgba(15, 23, 38, 0.60);
-  --glass-border: rgba(255, 255, 255, 0.18);
-  --glass-outer-rim: rgba(0, 0, 0, 0.45);
-  --glass-specular: rgba(255, 255, 255, 0.28);
+  /* True Ultra-Transparent Apple Liquid Glass (Dark / Stars) */
+  --glass-bg: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(15, 23, 42, 0.22) 52%,
+    rgba(56, 189, 248, 0.10) 100%
+  );
+  --glass-pin-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.17) 0%, rgba(15, 23, 42, 0.26) 100%);
+  --glass-border: rgba(255, 255, 255, 0.26);
+  --glass-specular: rgba(255, 255, 255, 0.34);
+  --glass-text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
   --glass-shadow:
-    0 16px 42px rgba(0, 0, 0, 0.48),
-    0 3px 10px rgba(0, 0, 0, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    0 16px 42px rgba(0, 0, 0, 0.46),
+    0 3px 10px rgba(0, 0, 0, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.32),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    inset 1px 0 1px rgba(255, 255, 255, 0.14);
   --glass-pill-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.40),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    0 8px 24px rgba(0, 0, 0, 0.36),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.30);
 
   --text-main: #f8fafc;
-  --text-sub: #cbd5e1;
-  --surface-muted: rgba(255, 255, 255, 0.09);
-  --surface-tile: rgba(255, 255, 255, 0.11);
-  --surface-hover: rgba(255, 255, 255, 0.17);
+  --text-sub: #e2e8f0;
+  --surface-muted: rgba(255, 255, 255, 0.08);
+  --surface-tile: rgba(255, 255, 255, 0.10);
+  --surface-hover: rgba(255, 255, 255, 0.18);
   --accent: #f8fafc;
   --accent-contrast: #0f172a;
-  --accent-soft: rgba(255, 255, 255, 0.16);
-  --divider: rgba(255, 255, 255, 0.12);
-  --heen-color: #fbbf24;
-  --heen-bg: rgba(251, 191, 36, 0.18);
-  --terug-color: #38bdf8;
-  --terug-bg: rgba(56, 189, 248, 0.18);
+  --accent-soft: rgba(255, 255, 255, 0.18);
+  --divider: rgba(255, 255, 255, 0.18);
+  --tile-border: rgba(255, 255, 255, 0.20);
+  --heen-color: #fde68a;
+  --heen-bg: rgba(251, 191, 36, 0.22);
+  --terug-color: #7dd3fc;
+  --terug-bg: rgba(56, 189, 248, 0.22);
 }
 
 * {
@@ -99,17 +115,36 @@ body,
   display: none !important;
 }
 
-/* Liquid Glass Material Primitives */
+/* Liquid Glass Optical Containers (Zero opaque fill) */
 .glass-pill,
 .glass-card {
+  position: relative;
+  overflow: hidden;
   background: var(--glass-bg);
-  background-color: var(--glass-solid-bg);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  backdrop-filter: blur(16px) saturate(215%) contrast(1.06) brightness(1.04);
+  -webkit-backdrop-filter: blur(16px) saturate(215%) contrast(1.06) brightness(1.04);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
   color: var(--text-main);
+  text-shadow: var(--glass-text-shadow);
   transition: background 0.2s, border-color 0.2s, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.glass-pill::before,
+.glass-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.04) 36%, transparent 65%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.glass-pill > *,
+.glass-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 .glass-pill {
@@ -127,7 +162,7 @@ body,
 }
 
 .glass-pill:hover {
-  background-color: var(--surface-hover);
+  background: var(--surface-hover);
 }
 
 .glass-pill:active {
@@ -149,15 +184,15 @@ body,
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: var(--glass-bg);
-  background-color: var(--glass-solid-bg);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  background: var(--glass-pin-bg);
+  backdrop-filter: blur(13px) saturate(200%);
+  -webkit-backdrop-filter: blur(13px) saturate(200%);
   border: 1px solid var(--glass-border);
   box-shadow:
-    0 5px 14px rgba(15, 23, 42, 0.14),
+    0 5px 14px rgba(15, 23, 42, 0.12),
     inset 0 1px 0 var(--glass-specular);
   color: var(--text-main);
+  text-shadow: var(--glass-text-shadow);
   font-size: 10.8px;
   font-weight: 600;
   letter-spacing: -0.15px;
@@ -170,8 +205,8 @@ body,
 .map-pin:hover,
 .map-pin.active {
   background: var(--accent);
-  background-color: var(--accent);
   color: var(--accent-contrast);
+  text-shadow: none;
   border-color: var(--accent);
   box-shadow: 0 8px 20px rgba(15, 23, 42, 0.24);
   z-index: 20;
@@ -225,7 +260,7 @@ body,
   align-items: center;
   justify-content: center;
   color: var(--text-main);
-  opacity: 0.88;
+  opacity: 0.9;
   flex-shrink: 0;
 }
 
@@ -239,7 +274,8 @@ body,
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--accent-soft);
+  background: var(--surface-tile);
+  border: 1px solid var(--tile-border);
   color: var(--text-main);
 }
 
@@ -315,8 +351,8 @@ body,
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 999px;
-  background: var(--surface-muted);
-  border: 1px solid var(--divider);
+  background: var(--surface-tile);
+  border: 1px solid var(--tile-border);
   color: var(--text-sub);
 }
 
@@ -337,7 +373,7 @@ body,
 }
 
 .pop-row {
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   width: 100%;
   display: flex;
   align-items: center;
@@ -361,6 +397,7 @@ body,
 .pop-row.active {
   background: var(--accent);
   color: var(--accent-contrast);
+  text-shadow: none;
   border-color: transparent;
 }
 
@@ -377,14 +414,14 @@ body,
 
 .pop-row-sub {
   font-size: 10.5px;
-  opacity: 0.72;
+  opacity: 0.78;
   font-weight: 500;
 }
 
 .pop-badge {
   font-size: 10.5px;
   font-weight: 600;
-  opacity: 0.85;
+  opacity: 0.88;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -402,7 +439,7 @@ body,
 
 .chip-btn {
   flex: 1;
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   background: var(--surface-tile);
   color: var(--text-main);
   font-size: 11.5px;
@@ -419,6 +456,7 @@ body,
 .chip-btn.active {
   background: var(--accent);
   color: var(--accent-contrast);
+  text-shadow: none;
   border-color: transparent;
 }
 
@@ -435,7 +473,7 @@ body,
   padding: 6.5px 10px;
   border-radius: 11px;
   background: var(--surface-tile);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   font-size: 11.8px;
 }
 
@@ -456,7 +494,7 @@ body,
 
 .slider-block {
   background: var(--surface-tile);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   padding: 9px 11px;
   border-radius: 12px;
   margin-bottom: 9px;
@@ -488,12 +526,12 @@ body,
   line-height: 1.42;
   padding: 8px 10px;
   border-radius: 11px;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.30);
 }
 
 .plan-pop-item {
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   width: 100%;
   text-align: left;
   padding: 7px 10px;
@@ -513,6 +551,7 @@ body,
 .plan-pop-item.active {
   background: var(--accent);
   color: var(--accent-contrast);
+  text-shadow: none;
   border-color: transparent;
 }
 
@@ -539,7 +578,7 @@ body,
   overflow-y: auto;
   z-index: 28;
   border-radius: 24px;
-  padding: 14px 16px;
+  padding: 0 16px 14px 16px;
   animation: sheetUp 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -549,7 +588,7 @@ body,
   height: 4px;
   border-radius: 999px;
   background: var(--divider);
-  margin: 0 auto 10px auto;
+  margin: 8px auto 4px auto;
 }
 
 @keyframes sheetUp {
@@ -558,11 +597,18 @@ body,
 }
 
 .sheet-top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 10px;
-  margin-bottom: 10px;
+  margin: 0 -16px 8px -16px;
+  padding: 13px 16px 8px 16px;
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border-bottom: 1px solid var(--divider);
 }
 
 .sheet-heading {
@@ -587,7 +633,7 @@ body,
   padding: 2.5px 7.5px;
   border-radius: 999px;
   background: var(--surface-tile);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   color: var(--text-sub);
 }
 
@@ -615,7 +661,7 @@ body,
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   background: var(--surface-tile);
   color: var(--text-main);
   display: grid;
@@ -634,7 +680,7 @@ body,
 
 .bento-tile {
   background: var(--surface-tile);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   border-radius: 14px;
   padding: 7.5px 9.5px;
   display: flex;
@@ -673,7 +719,7 @@ body,
   padding: 3px;
   border-radius: 999px;
   background: var(--surface-muted);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   margin-bottom: 10px;
   gap: 3px;
 }
@@ -693,7 +739,8 @@ body,
 .seg-btn.active {
   background: var(--accent);
   color: var(--accent-contrast);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  text-shadow: none;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
 }
 
 .sheet-desc {
@@ -710,7 +757,7 @@ body,
   padding: 6.5px 9px;
   border-radius: 11px;
   background: var(--surface-tile);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   margin-bottom: 8px;
 }
 
@@ -742,7 +789,7 @@ body,
   padding: 3.5px 8px;
   border-radius: 999px;
   background: var(--surface-tile);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
 }
 
 .sheet-callout {
@@ -750,8 +797,8 @@ body,
   line-height: 1.4;
   padding: 8px 10px;
   border-radius: 12px;
-  background: rgba(239, 68, 68, 0.11);
-  border: 1px solid rgba(239, 68, 68, 0.24);
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.28);
   margin-bottom: 10px;
 }
 
@@ -764,7 +811,7 @@ body,
 
 .log-card {
   background: var(--surface-tile);
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   border-radius: 13px;
   padding: 7.5px 10px;
   font-size: 11.2px;
@@ -792,7 +839,7 @@ body,
 .action-secondary,
 .action-primary {
   flex: 1;
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   padding: 8.5px 10px;
   border-radius: 999px;
   font-size: 11.6px;
@@ -812,7 +859,147 @@ body,
 .action-primary {
   background: var(--accent);
   color: var(--accent-contrast);
+  text-shadow: none;
   border-color: transparent;
+}
+
+/* Big Translucent Liquid Glass Hut Sleep / Wake-Up / Summit Showcase Overlay */
+.sim-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 42;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  pointer-events: none;
+}
+
+.sim-overlay-card {
+  pointer-events: auto;
+  width: min(440px, 100%);
+  border-radius: 30px;
+  padding: 20px 22px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  animation: ovIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ovIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.sim-ov-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sim-ov-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface-tile);
+  border: 1px solid var(--tile-border);
+  display: grid;
+  place-items: center;
+}
+
+.sim-ov-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.65px;
+  text-transform: uppercase;
+  color: var(--text-sub);
+}
+
+.sim-ov-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sim-ov-heading h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.45px;
+  line-height: 1.15;
+}
+
+.sim-ov-elev {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-tile);
+  border: 1px solid var(--tile-border);
+  color: var(--text-main);
+}
+
+.sim-ov-times {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+}
+
+.sim-time-tile {
+  background: var(--surface-tile);
+  border: 1px solid var(--tile-border);
+  border-radius: 18px;
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sim-time-tile.accent {
+  background: var(--terug-bg);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.sim-time-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-sub);
+}
+
+.sim-time-val {
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.sim-ov-note {
+  font-size: 12.6px;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.sim-ov-progress {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.sim-ov-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.sim-ov-actions {
+  display: flex;
+  gap: 8px;
 }
 
 /* Minimalist Compact Bottom Apple Liquid Glass Route Capsule */
@@ -899,7 +1086,7 @@ body,
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 1px solid var(--divider);
+  border: 1px solid var(--tile-border);
   background: var(--surface-tile);
   color: var(--text-main);
   display: grid;
@@ -1112,9 +1299,19 @@ body,
     width: auto;
     bottom: calc(max(10px, env(safe-area-inset-bottom)) + 68px);
     max-height: calc(100vh - 135px);
-    padding: 10px 13px 12px 13px;
+    padding: 0 13px 12px 13px;
+  }
+  .sheet-top {
+    margin: 0 -13px 8px -13px;
+    padding: 4px 13px 8px 13px;
   }
   .sheet-handle {
     display: block;
+  }
+  .sim-overlay-card {
+    padding: 16px 16px 14px 16px;
+  }
+  .sim-time-val {
+    font-size: 24px;
   }
 }

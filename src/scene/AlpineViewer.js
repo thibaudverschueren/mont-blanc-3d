@@ -32,10 +32,14 @@ export class AlpineViewer {
     this.activeModel = null;
     this.labelElements = [];
     this.flyAnim = null;
+    this.followGoal = null;
+    this.cinemaOrbit = null;
+    this.userInteracting = false;
     this.clock = new THREE.Clock();
 
     this._initRenderer();
     this._initLights();
+    this._initEnvironment();
     this._initStars();
     this.weatherFX = new WeatherFX(this.scene);
     this._bindEvents();
@@ -93,16 +97,41 @@ export class AlpineViewer {
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 10;
     this.sunLight.shadow.camera.far = 260;
-    this.sunLight.shadow.camera.left = -88;
-    this.sunLight.shadow.camera.right = 88;
-    this.sunLight.shadow.camera.top = 88;
-    this.sunLight.shadow.camera.bottom = -88;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.camera.left = -74;
+    this.sunLight.shadow.camera.right = 74;
+    this.sunLight.shadow.camera.top = 74;
+    this.sunLight.shadow.camera.bottom = -74;
+    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.normalBias = 0.045;
     this.scene.add(this.sunLight);
 
     this.rimLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
     this.rimLight.position.set(70, 40, -65);
     this.scene.add(this.rimLight);
+  }
+
+  _initEnvironment() {
+    // Lightweight procedural alpine reflection environment for metallic huts & snow sheen
+    const cv = document.createElement('canvas');
+    cv.width = 64;
+    cv.height = 32;
+    const ctx = cv.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 32);
+    grad.addColorStop(0.0, '#1e5799');
+    grad.addColorStop(0.46, '#bae6fd');
+    grad.addColorStop(0.52, '#f8fafc');
+    grad.addColorStop(1.0, '#475569');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 32);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envTarget = pmrem.fromEquirectangular(tex);
+    this.scene.environment = this.envTarget.texture;
+    this.scene.environmentIntensity = 0.5;
+    tex.dispose();
+    pmrem.dispose();
   }
 
   _initStars() {
@@ -130,10 +159,18 @@ export class AlpineViewer {
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', (e) => {
       this.pointerDownPos = { x: e.clientX, y: e.clientY };
+      this.userInteracting = true;
       this.flyAnim = null;
+      this.followGoal = null;
     });
 
+    dom.addEventListener('wheel', () => {
+      this.flyAnim = null;
+      this.followGoal = null;
+    }, { passive: true });
+
     dom.addEventListener('pointerup', (e) => {
+      this.userInteracting = false;
       const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
       if (dist > 7) return;
 
@@ -302,9 +339,13 @@ export class AlpineViewer {
     }
 
     if (fly) {
+      this.followGoal = null;
+      this.cinemaOrbit = null;
       const targetPos = this.activeModel.terrain.latLonToWorld(lm.lat, lm.lon, 0.7);
       const offset = lm.camOffset || [-13, 9, 13];
       const camPos = targetPos.clone().add(new THREE.Vector3(...offset).multiplyScalar(zoomFactor));
+      const groundY = this.activeModel.terrain.worldToSurfaceY(camPos.x, camPos.z);
+      camPos.y = Math.max(camPos.y, groundY + 2.8);
       this.flyTo(camPos, targetPos);
     }
 
@@ -320,6 +361,7 @@ export class AlpineViewer {
   }
 
   flyTo(targetCamPos, targetLookAt) {
+    this.followGoal = null;
     this.flyAnim = {
       startCam: this.camera.position.clone(),
       endCam: targetCamPos.clone(),
@@ -330,11 +372,24 @@ export class AlpineViewer {
   }
 
   resetCamera() {
+    this.followGoal = null;
+    this.cinemaOrbit = null;
     if (!this.activeModel) return;
     const camCfg =
       (this.currentRouteProfileId && this.activeModel.cfg.routeProfiles?.[this.currentRouteProfileId]?.defaultCamera) ||
       this.activeModel.cfg.defaultCamera;
     this.flyTo(new THREE.Vector3(...camCfg.pos), new THREE.Vector3(...camCfg.target));
+  }
+
+  setCinemaOrbit(landmark = null) {
+    if (!landmark || !this.activeModel) {
+      this.cinemaOrbit = null;
+      return;
+    }
+    this.followGoal = null;
+    this.flyAnim = null;
+    const center = this.activeModel.terrain.latLonToWorld(landmark.lat, landmark.lon, 0.7);
+    this.cinemaOrbit = { center, radius: 9.2, height: 5.4, angle: Math.atan2(this.camera.position.z - center.z, this.camera.position.x - center.x) };
   }
 
   highlightRoute(routeId) {
@@ -397,6 +452,7 @@ export class AlpineViewer {
       this.rimLight.intensity = 0.52 - cloud * 0.2;
       this.stars.visible = false;
       this.renderer.toneMappingExposure = 1.02 - cloud * 0.08;
+      this.scene.environmentIntensity = 0.52 - cloud * 0.2;
       nightFactor = 0.0;
     } else if (mood === 'alpenglow') {
       horizonHex = 0x5c3650;
@@ -412,6 +468,7 @@ export class AlpineViewer {
       this.rimLight.intensity = 0.6;
       this.stars.visible = false;
       this.renderer.toneMappingExposure = 1.08;
+      this.scene.environmentIntensity = 0.36;
       nightFactor = 0.45;
     } else {
       horizonHex = 0x071224;
@@ -427,12 +484,14 @@ export class AlpineViewer {
       this.rimLight.intensity = 0.4;
       this.stars.visible = cloud < 0.75;
       this.renderer.toneMappingExposure = 1.15;
+      this.scene.environmentIntensity = 0.16;
       nightFactor = 1.0;
     }
 
     if (this.activeModel) {
       this.activeModel.terrain.setOvercast(cloud);
       this.activeModel.terrain.setNightFactor(nightFactor);
+      this.activeModel.terrain.setAlpenglowFactor(mood === 'alpenglow' ? 1.0 : 0.0);
     }
 
     this.weatherFX.updateAtmosphere({
@@ -450,13 +509,15 @@ export class AlpineViewer {
     if (!res) return null;
     this.activeModel.arch.updateClimbersAt(res.posA, res.dirA, res.posB, res.dirB);
 
-    if (followCamera) {
+    if (followCamera && !this.userInteracting) {
+      this.cinemaOrbit = null;
       const frame = this.activeModel.routes.getCameraFrameAtProgress(t);
       if (frame) {
         this.flyAnim = null;
-        this.camera.position.lerp(frame.camPos, 0.14);
-        this.controls.target.lerp(frame.lookAt, 0.18);
+        this.followGoal = frame;
       }
+    } else if (!followCamera) {
+      this.followGoal = null;
     }
     return { ...res.sample, totals: res.totals };
   }
@@ -528,12 +589,27 @@ export class AlpineViewer {
     const elapsed = this.clock.elapsedTime;
 
     if (this.flyAnim) {
-      this.flyAnim.t += dt * 1.5;
+      this.flyAnim.t += dt * 1.35;
       const u = Math.min(1, this.flyAnim.t);
       const ease = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       this.camera.position.lerpVectors(this.flyAnim.startCam, this.flyAnim.endCam, ease);
       this.controls.target.lerpVectors(this.flyAnim.startTarget, this.flyAnim.endTarget, ease);
       if (u >= 1) this.flyAnim = null;
+    } else if (this.cinemaOrbit && !this.userInteracting && this.activeModel) {
+      this.cinemaOrbit.angle += dt * 0.11;
+      const gx = this.cinemaOrbit.center.x + Math.cos(this.cinemaOrbit.angle) * this.cinemaOrbit.radius;
+      const gz = this.cinemaOrbit.center.z + Math.sin(this.cinemaOrbit.angle) * this.cinemaOrbit.radius;
+      const groundY = this.activeModel.terrain.worldToSurfaceY(gx, gz);
+      const gy = Math.max(this.cinemaOrbit.center.y + this.cinemaOrbit.height, groundY + 3.2);
+      const alpha = 1 - Math.exp(-3.2 * dt);
+      this.camera.position.lerp(new THREE.Vector3(gx, gy, gz), alpha);
+      this.controls.target.lerp(this.cinemaOrbit.center, alpha);
+    } else if (this.followGoal && !this.userInteracting) {
+      // Frame-rate-independent cinema critical damping on the 2x2 rope teams
+      const alphaPos = 1 - Math.exp(-3.0 * dt);
+      const alphaLook = 1 - Math.exp(-5.8 * dt);
+      this.camera.position.lerp(this.followGoal.camPos, alphaPos);
+      this.controls.target.lerp(this.followGoal.lookAt, alphaLook);
     }
 
     this.controls.update();

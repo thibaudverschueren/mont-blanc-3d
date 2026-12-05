@@ -119,8 +119,23 @@ async function bootstrap() {
   const routeScrubber = document.getElementById('route-scrubber');
   const scrubberDots = document.getElementById('scrubber-dots');
 
+  const simOverlay = document.getElementById('sim-overlay');
+  const simOvIco = document.getElementById('sim-ov-ico');
+  const simOvBadge = document.getElementById('sim-ov-badge');
+  const simOvTitle = document.getElementById('sim-ov-title');
+  const simOvElev = document.getElementById('sim-ov-elev');
+  const simOvLeftLbl = document.getElementById('sim-ov-left-lbl');
+  const simOvLeftVal = document.getElementById('sim-ov-left-val');
+  const simOvRightLbl = document.getElementById('sim-ov-right-lbl');
+  const simOvRightVal = document.getElementById('sim-ov-right-val');
+  const simOvNote = document.getElementById('sim-ov-note');
+  const simOvBarFill = document.getElementById('sim-ov-bar-fill');
+  const simOvResume = document.getElementById('sim-ov-resume');
+  const simOvHold = document.getElementById('sim-ov-hold');
+
   let weatherCache = { montblanc: initialLiveWeather };
   let computedStops = {};
+  let computedEvents = {};
   let weatherMode = 'live';
   let snowMultiplier = 1.0;
   let currentMood = 'day';
@@ -132,6 +147,9 @@ async function bootstrap() {
   let activeLandmark = null;
   let activeRouteProfileId = 'gouter';
   let activeSheetTab = 'overview';
+  let triggeredEventKeys = new Set();
+  let pausedOverlayState = null; // { ev, elapsed, duration }
+  let liveSimClockText = null;
 
   const getActiveWeatherState = (sceneId) => {
     if (weatherMode !== 'live') return getWeatherPreset(weatherMode);
@@ -368,12 +386,13 @@ async function bootstrap() {
     }
 
     const liveElev = sampleRes ? `${Math.round(sampleRes.elev).toLocaleString('nl-BE')} m` : '';
+    const clk = liveSimClockText ? `${liveSimClockText} · ` : '';
     if (explicitLabel) {
       dockStepTitle.textContent = explicitLabel;
     } else if (nearest && bestD < 0.036) {
       dockStepTitle.textContent = nearest.label;
     } else {
-      dockStepTitle.textContent = `${isReturn ? 'Afdaling' : 'Klim'} · ${liveElev}`;
+      dockStepTitle.textContent = `${clk}${isReturn ? 'Afdaling' : 'Klim'} · ${liveElev}`;
     }
 
     if (sampleRes) {
@@ -386,8 +405,63 @@ async function bootstrap() {
     }
   };
 
+  const buildEventsForCurrent = (sceneId, routeProfileId) => {
+    const key = getStopCacheKey(sceneId, routeProfileId);
+    if (computedEvents[key]) return computedEvents[key];
+    const cfg = SCENES[sceneId];
+    const rawEvents =
+      sceneId === 'montblanc' && cfg.routeProfiles?.[routeProfileId]?.simEvents
+        ? cfg.routeProfiles[routeProfileId].simEvents
+        : cfg.simEvents || [];
+    const lms = cfg.landmarks;
+    computedEvents[key] = rawEvents.map((ev, idx) => {
+      const lm = lms.find((l) => l.id === ev.id);
+      const t = lm ? viewer.findProgressForLandmark(lm, ev.phase || 'heen') : 0;
+      return { ...ev, key: `${key}:${ev.id}:${ev.phase}:${idx}`, lm, t };
+    });
+    return computedEvents[key];
+  };
+
+  const dismissSimOverlay = () => {
+    pausedOverlayState = null;
+    simOverlay.classList.add('hidden');
+    viewer.setCinemaOrbit(null);
+  };
+
+  const showSimOverlay = (ev) => {
+    pausedOverlayState = { ev, elapsed: 0, duration: ev.pauseSec || 4.8 };
+    const isSleep = ev.type === 'sleep';
+    const isFinish = ev.type === 'finish';
+    simOvIco.innerHTML = isSleep ? ICONS.moon : isFinish ? ICONS.compass : ICONS.mountain;
+    simOvBadge.textContent = ev.badge || 'EXPEDITIE PAUZE';
+    simOvTitle.textContent = ev.title || '';
+    simOvElev.textContent = ev.elevText || '';
+    simOvLeftLbl.textContent = ev.leftLabel || 'OPSTAAN';
+    simOvLeftVal.textContent = ev.wakeTime || '--';
+    simOvRightLbl.textContent = ev.rightLabel || 'VERTREK';
+    simOvRightVal.textContent = ev.departTime || '--';
+    simOvNote.textContent = ev.note || '';
+    simOvBarFill.style.width = '0%';
+    simOvResume.textContent = isFinish ? 'Opnieuw starten' : 'Nu vertrekken';
+    simOvHold.style.display = isFinish ? 'none' : '';
+    simOverlay.classList.remove('hidden');
+
+    if (ev.nextMood) setMood(ev.nextMood);
+    if (ev.departTime && isSleep) {
+      liveSimClockText = `Vertrek ${ev.departTime}`;
+    } else if (ev.clockText) {
+      liveSimClockText = ev.clockText;
+    } else {
+      liveSimClockText = null;
+    }
+    if (ev.lm && !isFinish) {
+      viewer.setCinemaOrbit(ev.lm);
+    }
+  };
+
   const renderScrubberDots = (sceneId, routeProfileId) => {
     const stops = buildStopsForCurrent(sceneId, routeProfileId);
+    buildEventsForCurrent(sceneId, routeProfileId);
     scrubberDots.innerHTML = stops
       .map((s) => `<span class="scrubber-dot" style="left:${(s.t * 100).toFixed(1)}%"></span>`)
       .join('');
@@ -426,6 +500,9 @@ async function bootstrap() {
     viewer.setScene(sceneId, immediateCam, resolvedRouteId);
     viewer.highlightRoute(null);
     hutSheet.classList.add('hidden');
+    dismissSimOverlay();
+    triggeredEventKeys.clear();
+    liveSimClockText = null;
     labelsLayer.classList.remove('mobile-sheet-open');
     activeLandmark = null;
     simProgress = 0;
@@ -557,6 +634,7 @@ async function bootstrap() {
   });
 
   const stepAlongStops = (dir) => {
+    dismissSimOverlay();
     const stops = computedStops[getStopCacheKey()] || [];
     if (stops.length === 0) return;
 
@@ -575,6 +653,7 @@ async function bootstrap() {
   };
 
   dockPhaseBadge.addEventListener('click', () => {
+    dismissSimOverlay();
     // Clicking HEEN / TERUG badge jumps smoothly to Summit (start of Terug) or Start of Heen
     const jumpT = simProgress >= 0.49 ? 0.0 : 0.502;
     simProgress = jumpT;
@@ -593,35 +672,128 @@ async function bootstrap() {
   });
 
   routeScrubber.addEventListener('input', () => {
+    dismissSimOverlay();
+    liveSimClockText = null;
     simProgress = Number(routeScrubber.value) / 1000;
+    const events = buildEventsForCurrent(viewer.currentSceneId, activeRouteProfileId);
+    for (const ev of events) {
+      if (ev.t >= simProgress) triggeredEventKeys.delete(ev.key);
+      else triggeredEventKeys.add(ev.key);
+    }
     updateDockAtProgress(simProgress);
+  });
+
+  const stopPlayback = () => {
+    isPlaying = false;
+    btnPlayRoute.classList.remove('playing');
+    btnPlayRoute.innerHTML = ICONS.play;
+    if (playRaf) {
+      cancelAnimationFrame(playRaf);
+      playRaf = null;
+    }
+  };
+
+  simOvResume.addEventListener('click', () => {
+    const wasFinish = pausedOverlayState?.ev?.type === 'finish';
+    dismissSimOverlay();
+    if (wasFinish) {
+      triggeredEventKeys.clear();
+      simProgress = 0;
+      routeScrubber.value = 0;
+      setMood('day');
+      if (!isPlaying) btnPlayRoute.click();
+    } else {
+      viewer.setSimulationProgress(simProgress, followRoute);
+      if (!isPlaying) btnPlayRoute.click();
+    }
+  });
+
+  simOvHold.addEventListener('click', () => {
+    pausedOverlayState = null;
+    simOverlay.classList.add('hidden');
+    stopPlayback();
   });
 
   const stepPlay = (now) => {
     if (!isPlaying) return;
     const dt = Math.min(0.05, (now - lastPlayTime) / 1000);
     lastPlayTime = now;
-    simProgress += dt * 0.028;
-    if (simProgress >= 1) simProgress = 0;
+
+    if (pausedOverlayState) {
+      pausedOverlayState.elapsed += dt;
+      const pct = Math.min(100, (pausedOverlayState.elapsed / pausedOverlayState.duration) * 100);
+      simOvBarFill.style.width = `${pct.toFixed(1)}%`;
+      if (pausedOverlayState.elapsed >= pausedOverlayState.duration) {
+        const wasFinish = pausedOverlayState.ev.type === 'finish';
+        dismissSimOverlay();
+        if (wasFinish) {
+          stopPlayback();
+          return;
+        }
+        // Resume cinema tracking from hut into next stage (night/dawn!)
+        viewer.setSimulationProgress(simProgress, followRoute);
+      }
+      playRaf = requestAnimationFrame(stepPlay);
+      return;
+    }
+
+    const prevProgress = simProgress;
+    simProgress += dt * 0.021;
+    if (simProgress >= 1) {
+      simProgress = 1;
+    }
+
+    // Check realistic mountain sleep/summit/lighting milestones
+    const events = buildEventsForCurrent(viewer.currentSceneId, activeRouteProfileId);
+    for (const ev of events) {
+      if (!triggeredEventKeys.has(ev.key) && prevProgress <= ev.t && simProgress >= ev.t) {
+        triggeredEventKeys.add(ev.key);
+        if (ev.type === 'mood') {
+          if (ev.nextMood) setMood(ev.nextMood);
+          if (ev.clockText) liveSimClockText = ev.clockText;
+        } else {
+          simProgress = ev.t;
+          routeScrubber.value = Math.round(simProgress * 1000);
+          updateDockAtProgress(simProgress);
+          showSimOverlay(ev);
+          playRaf = requestAnimationFrame(stepPlay);
+          return;
+        }
+      }
+    }
+
     routeScrubber.value = Math.round(simProgress * 1000);
     updateDockAtProgress(simProgress);
+
+    if (simProgress >= 1) {
+      stopPlayback();
+      return;
+    }
     playRaf = requestAnimationFrame(stepPlay);
   };
 
   btnPlayRoute.addEventListener('click', () => {
-    isPlaying = !isPlaying;
-    btnPlayRoute.classList.toggle('playing', isPlaying);
-    btnPlayRoute.innerHTML = isPlaying ? ICONS.pause : ICONS.play;
     if (isPlaying) {
-      lastPlayTime = performance.now();
-      playRaf = requestAnimationFrame(stepPlay);
-    } else if (playRaf) {
-      cancelAnimationFrame(playRaf);
+      dismissSimOverlay();
+      stopPlayback();
+      return;
     }
+    if (simProgress >= 0.995) {
+      simProgress = 0;
+      routeScrubber.value = 0;
+      triggeredEventKeys.clear();
+      setMood('day');
+    }
+    isPlaying = true;
+    btnPlayRoute.classList.add('playing');
+    btnPlayRoute.innerHTML = ICONS.pause;
+    lastPlayTime = performance.now();
+    playRaf = requestAnimationFrame(stepPlay);
   });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      dismissSimOverlay();
       closeAllPopovers();
       hutSheet.classList.add('hidden');
       labelsLayer.classList.remove('mobile-sheet-open');
