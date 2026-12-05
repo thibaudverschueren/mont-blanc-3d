@@ -737,25 +737,25 @@ body,
   to { transform: rotate(360deg); }
 }
 
-/* Responsive iPhone (390x844 and similar) — strictly single-line pills */
+/* Responsive iPhone (390x844 and similar) — strictly single-line pills with generous margins */
 @media (max-width: 640px) {
   .top-bar {
-    gap: 4px;
-    left: 8px;
-    right: 8px;
+    gap: 3px;
+    left: 6px;
+    right: 6px;
   }
   .glass-pill {
-    height: 30px;
-    padding: 0 7px;
-    font-size: 11px;
-    gap: 3px;
+    height: 29px;
+    padding: 0 6px;
+    font-size: 10.6px;
+    gap: 2.5px;
   }
   .icon-only-pill {
-    width: 30px;
+    width: 29px;
   }
   .pill-ico svg {
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
   }
   .mountain-pill .pill-sub,
   .metric-unit-wind,
@@ -763,7 +763,7 @@ body,
     display: none;
   }
   .icon-pills {
-    gap: 3px;
+    gap: 2.5px;
   }
   #labels-layer.mobile-sheet-open {
     opacity: 0.16;
