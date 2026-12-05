@@ -746,18 +746,19 @@ body,
   }
   .glass-pill {
     height: 29px;
-    padding: 0 6px;
-    font-size: 10.6px;
+    padding: 0 5.5px;
+    font-size: 10.5px;
     gap: 2.5px;
   }
   .icon-only-pill {
-    width: 29px;
+    width: 28px;
   }
   .pill-ico svg {
-    width: 12px;
-    height: 12px;
+    width: 11.5px;
+    height: 11.5px;
   }
   .mountain-pill .pill-sub,
+  .mountain-pill .pill-caret,
   .metric-unit-wind,
   .metric-unit-snow {
     display: none;

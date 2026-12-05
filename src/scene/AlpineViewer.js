@@ -443,7 +443,8 @@ export class AlpineViewer {
 
       const rawX = (vec.x * 0.5 + 0.5) * w;
       const y = (-vec.y * 0.5 + 0.5) * h;
-      const x = Math.max(66, Math.min(w - 66, rawX));
+      const padX = w < 640 ? 80 : 86;
+      const x = Math.max(padX, Math.min(w - padX, rawX));
       const inBounds = rawX > 20 && rawX < w - 20 && y > 68 && y < h - 108;
       const prio = (item.el.classList.contains('active') ? 20 : 0) + (typePriority[item.landmark.type] || 1);
       projected.push({ item, x, y, inBounds, prio });
