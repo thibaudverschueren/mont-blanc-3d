@@ -109,8 +109,8 @@ export class RouteManager {
       const curve = new THREE.CatmullRomCurve3(densePts, false, 'centripetal', isCable ? 0.05 : 0.12);
       const tubularSegments = Math.max(120, Math.min(900, densePts.length * 2));
 
-      const coreRadius = isCable ? 0.07 : isRail ? 0.11 : 0.14;
-      const casingRadius = isCable ? 0.105 : isRail ? 0.16 : 0.20;
+      const coreRadius = isCable ? 0.06 : isRail ? 0.095 : 0.105;
+      const casingRadius = isCable ? 0.092 : isRail ? 0.135 : 0.148;
 
       const tubeGeo = new THREE.TubeGeometry(curve, tubularSegments, coreRadius, 7, false);
       const mat = new THREE.MeshStandardMaterial({
@@ -319,7 +319,7 @@ export class RouteManager {
     const downCurvePts = downNorm.map((s) => getSampleWorldPt(s, 0.27));
     if (downCurvePts.length >= 2) {
       this.returnCurve = new THREE.CatmullRomCurve3(downCurvePts, false, 'centripetal', 0.10);
-      const retGeo = new THREE.TubeGeometry(this.returnCurve, Math.max(180, Math.min(600, downCurvePts.length * 2)), 0.165, 7, false);
+      const retGeo = new THREE.TubeGeometry(this.returnCurve, Math.max(180, Math.min(600, downCurvePts.length * 2)), 0.12, 7, false);
       this.returnOverlayMat = new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
         emissive: 0x0ea5e9,

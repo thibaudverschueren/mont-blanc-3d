@@ -575,10 +575,12 @@ body,
   width: 348px;
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 148px);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   z-index: 28;
   border-radius: 24px;
-  padding: 0 16px 14px 16px;
+  padding: 0 16px 13px 16px;
   animation: sheetUp 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -588,7 +590,8 @@ body,
   height: 4px;
   border-radius: 999px;
   background: var(--divider);
-  margin: 8px auto 4px auto;
+  margin: 8px auto 2px auto;
+  flex-shrink: 0;
 }
 
 @keyframes sheetUp {
@@ -597,18 +600,21 @@ body,
 }
 
 .sheet-top {
-  position: sticky;
-  top: 0;
-  z-index: 5;
+  flex-shrink: 0;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 10px;
   margin: 0 -16px 8px -16px;
-  padding: 13px 16px 8px 16px;
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  padding: 13px 16px 9px 16px;
   border-bottom: 1px solid var(--divider);
+}
+
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .sheet-heading {
@@ -831,9 +837,10 @@ body,
 }
 
 .sheet-actions {
+  flex-shrink: 0;
   display: flex;
   gap: 7px;
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
 .action-secondary,

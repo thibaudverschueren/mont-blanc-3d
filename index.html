@@ -200,27 +200,29 @@
           <button class="close-circle" id="sheet-close" aria-label="Sluiten"></button>
         </div>
 
-        <!-- 2x2 Liquid Bento Grid: Heen / Terug / Live Weer / Sneeuw & O2 -->
-        <div class="sheet-bento" id="sheet-bento"></div>
+        <div class="sheet-body">
+          <!-- 2x2 Liquid Bento Grid: Heen / Terug / Live Weer / Sneeuw & O2 -->
+          <div class="sheet-bento" id="sheet-bento"></div>
 
-        <!-- Apple Segmented Control -->
-        <div class="segmented-control" id="sheet-tabs" role="tablist">
-          <button class="seg-btn active" data-tab="overview" role="tab" aria-selected="true">Overzicht &amp; Gear</button>
-          <button class="seg-btn" data-tab="logistics" role="tab" aria-selected="false">Hut, Water &amp; Timing</button>
-        </div>
-
-        <div class="sheet-tab-pane" id="sheet-tab-overview">
-          <p class="sheet-desc" id="sheet-desc"></p>
-          <div class="sheet-terrain-row" id="sheet-terrain-row"></div>
-          <div class="sheet-gear-wrap">
-            <span class="mini-section-title" id="gear-title"></span>
-            <div class="gear-chips" id="sheet-gear-chips"></div>
+          <!-- Apple Segmented Control -->
+          <div class="segmented-control" id="sheet-tabs" role="tablist">
+            <button class="seg-btn active" data-tab="overview" role="tab" aria-selected="true">Overzicht &amp; Gear</button>
+            <button class="seg-btn" data-tab="logistics" role="tab" aria-selected="false">Hut, Water &amp; Timing</button>
           </div>
-          <div class="sheet-callout warn" id="sheet-safety-box"></div>
-        </div>
 
-        <div class="sheet-tab-pane hidden" id="sheet-tab-logistics">
-          <div class="logistics-list" id="sheet-logistics-list"></div>
+          <div class="sheet-tab-pane" id="sheet-tab-overview">
+            <p class="sheet-desc" id="sheet-desc"></p>
+            <div class="sheet-terrain-row" id="sheet-terrain-row"></div>
+            <div class="sheet-gear-wrap">
+              <span class="mini-section-title" id="gear-title"></span>
+              <div class="gear-chips" id="sheet-gear-chips"></div>
+            </div>
+            <div class="sheet-callout warn" id="sheet-safety-box"></div>
+          </div>
+
+          <div class="sheet-tab-pane hidden" id="sheet-tab-logistics">
+            <div class="logistics-list" id="sheet-logistics-list"></div>
+          </div>
         </div>
 
         <div class="sheet-actions">
