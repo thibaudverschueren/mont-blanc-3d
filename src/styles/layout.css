@@ -1,0 +1,475 @@
+/* ── Bovenbalk ─────────────────────────────────────────────────────────── */
+.topbar {
+  position: absolute;
+  top: calc(var(--safe-t) + var(--gap));
+  left: calc(var(--safe-l) + var(--gap));
+  right: calc(var(--safe-r) + var(--gap));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}
+
+.topbar__spacer {
+  flex: 1;
+  pointer-events: none;
+}
+
+.route-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: var(--topbar-h);
+  padding: 0 14px 0 6px;
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+  text-align: left;
+  transition: transform 0.15s ease;
+}
+
+.route-btn:hover {
+  transform: translateY(-1px);
+}
+
+.route-btn__badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 19px;
+  flex: none;
+}
+
+.route-btn__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.route-btn__kicker {
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.route-btn__title {
+  font-size: 16px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.route-btn__caret {
+  color: var(--ink-3);
+  font-size: 16px;
+  transition: transform 0.2s ease;
+}
+
+.route-btn[aria-expanded='true'] .route-btn__caret {
+  transform: rotate(180deg);
+}
+
+.wx-btn {
+  height: var(--topbar-h);
+  padding: 0 16px 0 12px;
+  gap: 8px;
+}
+
+.wx-btn__icon {
+  font-size: 20px;
+  color: var(--warn);
+}
+
+.wx-btn__temp {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.wx-btn__meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  text-align: left;
+}
+
+.topbar .btn {
+  height: var(--topbar-h);
+}
+
+.topbar .btn--icon {
+  width: var(--topbar-h);
+  font-size: 19px;
+}
+
+.mood-seg {
+  height: var(--topbar-h);
+  padding: 5px;
+  background: var(--paper);
+  box-shadow: var(--shadow-1);
+}
+
+.mood-seg .seg__btn {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 19px;
+}
+
+.mood-seg .seg__btn.is-on[data-mood='day'] {
+  color: #e69a00;
+}
+
+.mood-seg .seg__btn.is-on[data-mood='alpenglow'] {
+  color: var(--accent);
+}
+
+.mood-seg .seg__btn.is-on[data-mood='night'] {
+  color: #5b5bd6;
+}
+
+
+/* ── Panelen (routes, weer, planning) ──────────────────────────────────── */
+.panel-host {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(29, 39, 66, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.panel {
+  position: absolute;
+  top: calc(var(--safe-t) + var(--gap) + var(--topbar-h) + 10px);
+  width: 392px;
+  max-height: calc(100% - var(--safe-t) - var(--topbar-h) - var(--dock-h) - 3 * var(--gap) - 22px);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  overflow: hidden;
+  animation: pop-in 0.18s ease-out;
+}
+
+.panel--left {
+  left: calc(var(--safe-l) + var(--gap));
+}
+
+.panel--right {
+  right: calc(var(--safe-r) + var(--gap));
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 10px 18px;
+}
+
+.panel__title {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.panel__close {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  box-shadow: none;
+  background: var(--paper-2);
+}
+
+.panel__body {
+  padding: 2px 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.panel__group {
+  margin: 10px 2px 8px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* ── Landmark-fiche ────────────────────────────────────────────────────── */
+.sheet {
+  position: absolute;
+  top: calc(var(--safe-t) + var(--gap) + var(--topbar-h) + 10px);
+  right: calc(var(--safe-r) + var(--gap));
+  width: 392px;
+  max-height: calc(100% - var(--safe-t) - var(--topbar-h) - var(--dock-h) - 3 * var(--gap) - 22px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 35;
+}
+
+.sheet:empty {
+  display: none;
+}
+
+/* ── Dock ──────────────────────────────────────────────────────────────── */
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + var(--gap));
+  transform: translateX(-50%);
+  width: min(960px, calc(100% - 2 * var(--gap) - var(--safe-l) - var(--safe-r)));
+  padding: 12px 14px;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'phase stage stats stats'
+    'controls scrub scrub follow';
+  column-gap: 12px;
+  row-gap: 10px;
+  align-items: center;
+}
+
+.dock:empty {
+  display: none;
+}
+
+/* ── Zwevende knoppen ──────────────────────────────────────────────────── */
+.fabs {
+  position: absolute;
+  right: calc(var(--safe-r) + var(--gap));
+  bottom: calc(var(--safe-b) + var(--dock-h) + 2 * var(--gap));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 25;
+}
+
+.fab {
+  width: 44px;
+  height: 44px;
+  font-size: 19px;
+}
+
+.fab--mood {
+  display: none;
+}
+
+.fab--mood[data-mood='day'] {
+  color: #e69a00;
+}
+
+.fab--mood[data-mood='alpenglow'] {
+  color: var(--accent);
+}
+
+.fab--mood[data-mood='night'] {
+  color: #5b5bd6;
+}
+
+/* Op brede schermen schuiven de knoppen opzij als rechts een fiche of paneel openstaat. */
+@media (min-width: 761px) {
+  .fabs {
+    transition: right 0.2s ease;
+  }
+
+  body:has(.sheet.card) .fabs,
+  body:has(.panel--right) .fabs {
+    right: calc(var(--safe-r) + 2 * var(--gap) + 392px);
+  }
+}
+
+/* ── Kaartstijl-tegel (linksonder) ─────────────────────────────────────── */
+.style-host {
+  position: absolute;
+  left: calc(var(--safe-l) + var(--gap));
+  bottom: calc(var(--safe-b) + var(--dock-h) + 2 * var(--gap));
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  z-index: 25;
+  pointer-events: none;
+}
+
+.style-host > * {
+  pointer-events: auto;
+}
+
+/* ── Pauzekaart ────────────────────────────────────────────────────────── */
+.pause-host {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + var(--dock-h) + 2 * var(--gap));
+  transform: translateX(-50%);
+  width: min(430px, calc(100% - 2 * var(--gap)));
+  z-index: 45;
+  pointer-events: none;
+}
+
+.pause-host > * {
+  pointer-events: auto;
+}
+
+/* ── Toast ─────────────────────────────────────────────────────────────── */
+.toast {
+  position: absolute;
+  top: calc(var(--safe-t) + var(--gap) + var(--topbar-h) + 12px);
+  left: 50%;
+  transform: translate(-50%, -8px);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 60;
+  white-space: nowrap;
+}
+
+.toast.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ── Smalle schermen ───────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  :root {
+    --gap: 10px;
+    --topbar-h: 46px;
+  }
+
+  .route-btn {
+    flex: 1;
+    padding-right: 10px;
+  }
+
+  .route-btn__badge {
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+  }
+
+  .route-btn__title {
+    font-size: 15px;
+  }
+
+  .topbar__spacer {
+    display: none;
+  }
+
+  .wx-btn {
+    padding: 0 12px 0 10px;
+  }
+
+  .wx-btn__meta,
+  .plan-btn__label {
+    display: none;
+  }
+
+  .plan-btn {
+    width: var(--topbar-h);
+    padding: 0;
+  }
+
+  .mood-seg {
+    display: none;
+  }
+
+  .fab--mood {
+    display: inline-flex;
+  }
+
+  .panel,
+  .sheet {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: min(82%, 640px);
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    padding-bottom: var(--safe-b);
+    animation: slide-up 0.22s ease-out;
+  }
+
+  .panel-host:has(.panel) .scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sheet {
+    z-index: 50;
+  }
+
+  .fabs {
+    gap: 6px;
+  }
+
+  .fab {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+@media (max-width: 430px) {
+  .route-btn__caret {
+    display: none;
+  }
+
+  .route-btn {
+    gap: 8px;
+  }
+
+  .topbar {
+    gap: 6px;
+  }
+
+  .wx-btn {
+    gap: 6px;
+    padding: 0 12px 0 10px;
+  }
+
+  .wx-btn__temp {
+    font-size: 15px;
+  }
+}
