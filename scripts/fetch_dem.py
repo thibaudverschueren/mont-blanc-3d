@@ -5,6 +5,9 @@ World Imagery satellite tiles, baking:
 1) public/data/dem-pack.json (high-res Uint16 elevation grids)
 2) public/data/detail-{scene}.png (full z14 world normal X/Z + multi-scale cavity AO)
 3) public/data/sat-{scene}.jpg (real orthographic satellite imagery cropped to exact DEM bounds)
+
+Items 2 and 3 drive the satellite map style. Afterwards run scripts/bake_style_maps.py
+to refresh the cartoon style maps (public/data/style-{scene}.png) from the new imagery.
 """
 
 import base64
