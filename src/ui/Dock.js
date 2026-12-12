@@ -14,7 +14,7 @@ const STEP_KEYS = { ArrowLeft: -0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowU
 
 /**
  * Dock onderaan: waar is de touwgroep (fase, etappe, hoogte, weer, tijd), bediening
- * (vorige/afspelen/volgende, snelheid 1x/2x, tijdlijn-overzicht, camera-volgen) en hoogteprofiel.
+ * (vorige/afspelen/volgende, snelheid 1x/2x/3x, tijdlijn-overzicht, camera-volgen) en hoogteprofiel.
  */
 export function mountDock(el, { store, actions }) {
   let refs = null;
@@ -79,9 +79,9 @@ export function mountDock(el, { store, actions }) {
             </defs>
             <path class="scrub__area" d="${area}" />
             <path class="scrub__line" d="${line}" />
-            <path d="${area}" fill="#ffd9cf" clip-path="url(#clip-heen)" />
+            <path d="${area}" class="scrub__done-heen" clip-path="url(#clip-heen)" />
             <path d="${line}" class="scrub__done-line" clip-path="url(#clip-heen)" />
-            <path d="${area}" fill="#cfe9f7" clip-path="url(#clip-terug)" />
+            <path d="${area}" class="scrub__done-terug" clip-path="url(#clip-terug)" />
             <path d="${line}" class="scrub__done-line" style="stroke:var(--terug)" clip-path="url(#clip-terug)" />
           </svg>
           <div class="scrub__mid"></div>
@@ -100,7 +100,12 @@ export function mountDock(el, { store, actions }) {
           <div class="scrub__labels"><span>Start</span><span>Top</span><span>Terug</span></div>
         </div>
         <div class="dock__right">
-          <button class="btn btn--soft speed-btn" data-action="speed" data-ref="speed" title="Afspeelsnelheid (1x of 2x)">1×</button>
+          <div class="speed-seg" data-ref="speedSeg" role="group" aria-label="Afspeelsnelheid">
+            ${[1, 2, 3].map(
+              (spd) => html`<button class="speed-seg__btn" data-speed="${spd}" title="${spd}× snelheid">${spd}×</button>`
+            )}
+          </div>
+          <button class="btn btn--soft speed-btn" data-action="speed" data-ref="speed" title="Afspeelsnelheid (1× / 2× / 3×)">1×</button>
           <button class="btn btn--icon btn--soft" data-action="journey" data-ref="journey" title="Route-overzicht &amp; tijden">
             ${icon('list')}<span class="sr-only">Overzicht</span>
           </button>
@@ -161,6 +166,12 @@ export function mountDock(el, { store, actions }) {
       lastSpeed = s.speed;
       refs.speed.textContent = `${s.speed}×`;
       refs.speed.classList.toggle('is-on', s.speed > 1);
+      refs.speed.setAttribute('aria-pressed', String(s.speed > 1));
+      for (const b of refs.speedSeg.querySelectorAll('button[data-speed]')) {
+        const active = Number(b.dataset.speed) === s.speed;
+        b.classList.toggle('is-on', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
     }
 
     refs.journey.classList.toggle('is-on', s.journeyOpen);
@@ -188,6 +199,10 @@ export function mountDock(el, { store, actions }) {
     if (btn.dataset.action === 'play') actions.togglePlay();
     if (btn.dataset.action === 'prev') actions.step(-1);
     if (btn.dataset.action === 'next') actions.step(1);
+    if (btn.dataset.speed) {
+      actions.setSpeed(Number(btn.dataset.speed));
+      return;
+    }
     if (btn.dataset.action === 'speed') actions.toggleSpeed();
     if (btn.dataset.action === 'journey') actions.toggleJourney();
     if (btn.dataset.action === 'follow') actions.setFollow(!store.get().follow);

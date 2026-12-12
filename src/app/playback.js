@@ -4,17 +4,17 @@ const DEFAULT_PAUSE = { sleep: 6.5, summit: 6.0, info: 5.5, finish: 6.0 };
 
 export const pauseSeconds = (ev, speed = 1) => {
   const base = ev.pause ?? DEFAULT_PAUSE[ev.type] ?? 5;
-  return speed > 1 ? base * 0.65 : base;
+  return speed >= 3 ? base * 0.45 : speed === 2 ? base * 0.65 : base;
 };
 
 /**
- * Rustig, documentaire-achtig voortgangstempo per seconde op basis van het actieve etappetype:
- * - tandradtrein & kabelbaan schuiven traag genoeg om mee te lezen en de omgeving te bekijken
- * - alpinisten stappen op een natuurlijk, ontspannen wandeltempo langs de haarspeldbochten.
+ * Vlot, leesbaar voortgangstempo per seconde op basis van het actieve etappetype (vorige 2× = nieuwe 1×):
+ * - tandradtrein & kabelbaan glijden vlot langs de omgeving
+ * - alpinisten stappen op een natuurlijk, levendig wandeltempo langs de haarspeldbochten.
  */
 export function stepSpeed(sample, speed = 1) {
   const kind = sample?.kind;
-  const base = kind === 'rail' ? 0.004 : kind === 'cablecar' ? 0.0046 : 0.0082;
+  const base = kind === 'rail' ? 0.008 : kind === 'cablecar' ? 0.0092 : 0.0164;
   return base * (speed || 1);
 }
 

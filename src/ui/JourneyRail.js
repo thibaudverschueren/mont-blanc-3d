@@ -103,7 +103,7 @@ export function mountJourneyRail(el, { store, actions }) {
             <span class="journey__kicker">Hele vakantie · Dag ${chIdx + 1}/9</span>
             <h2 class="journey__title">17–25 juli 2027</h2>
           </div>
-          <button class="btn btn--soft journey__speed ${s.speed > 1 ? 'is-on' : ''}" data-action="speed" title="Wissel snelheid 1x / 2x">${s.speed}×</button>
+          <button class="btn btn--soft journey__speed ${s.speed > 1 ? 'is-on' : ''}" data-action="speed" title="Wissel snelheid 1× / 2× / 3×">${s.speed}×</button>
           <button class="btn btn--icon btn--soft journey__expand" data-action="expand-journey" title="Toon alle dagen" aria-expanded="${mobileExpanded}">
             ${icon('chevronDown')}
           </button>
@@ -193,7 +193,7 @@ export function mountJourneyRail(el, { store, actions }) {
             <span class="journey__kicker">${def.name} · ${def.grade}</span>
             <h2 class="journey__title">Route &amp; Tijden</h2>
           </div>
-          <button class="btn btn--soft journey__speed ${s.speed > 1 ? 'is-on' : ''}" data-action="speed" title="Wissel snelheid 1x / 2x">${s.speed}×</button>
+          <button class="btn btn--soft journey__speed ${s.speed > 1 ? 'is-on' : ''}" data-action="speed" title="Wissel snelheid 1× / 2× / 3×">${s.speed}×</button>
           <button class="btn btn--icon btn--soft journey__expand" data-action="expand-journey" title="Toon alle etappes" aria-expanded="${mobileExpanded}">
             ${icon('chevronDown')}
           </button>

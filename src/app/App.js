@@ -344,15 +344,20 @@ export class App {
         store.set({ journeyOpen: false, vacation: null });
       },
 
-      toggleSpeed() {
+      setSpeed(val) {
+        const speed = [1, 2, 3].includes(Number(val)) ? Number(val) : 1;
         store.set((s) => {
-          const speed = s.speed === 1 ? 2 : 1;
           if (!s.vacation?.active || s.vacation.duration <= 0) return { speed };
           const ratio = s.vacation.elapsed / s.vacation.duration;
           const ch = VACATION_CHAPTERS[s.vacation.chapterIndex];
           const nextDur = ch ? ch.duration / speed : s.vacation.duration;
           return { speed, vacation: { ...s.vacation, duration: nextDur, elapsed: ratio * nextDur } };
         });
+      },
+      toggleSpeed() {
+        const cur = store.get().speed || 1;
+        const order = [1, 2, 3];
+        actions.setSpeed(order[(order.indexOf(cur) + 1) % order.length]);
       },
 
       startVacation(startIndex = 0) {
