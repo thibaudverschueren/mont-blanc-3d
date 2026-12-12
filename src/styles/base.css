@@ -132,6 +132,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  overflow: clip;
   background: #cfe7fb;
   color: var(--ink);
   font-family: var(--font);
@@ -186,6 +187,8 @@ p {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  overflow: clip;
+  color: var(--ink);
 }
 
 .viewer {
@@ -388,6 +391,11 @@ p {
 
 #app[data-mood='night'] .callout--info {
   color: #7dd3fc;
+}
+
+#app[data-mood='night'] .mood-seg .seg__btn.is-on[data-mood='night'],
+#app[data-mood='night'] .fab--mood[data-mood='night'] {
+  color: #a5b4fc;
 }
 
 .muted {

@@ -273,7 +273,12 @@ export function mountJourneyRail(el, { store, actions }) {
     const activeRow = list?.querySelector('.j-item.is-active');
     if (list) {
       list.scrollTop = prevScroll;
-      if (activeRow) activeRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      if (activeRow && list.clientHeight > 0) {
+        const top = activeRow.offsetTop;
+        const bottom = top + activeRow.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = Math.max(0, top - 8);
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 8;
+      }
     }
   };
 

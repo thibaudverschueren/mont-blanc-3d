@@ -1114,6 +1114,7 @@
 }
 
 .journey__list {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1449,6 +1450,10 @@
 
   .scrub {
     height: 50px;
+  }
+
+  .scrub__stop::after {
+    display: none;
   }
 
   .controls .btn--icon {
