@@ -392,8 +392,8 @@
 /* ── Smalle schermen ───────────────────────────────────────────────────── */
 @media (max-width: 760px) {
   :root {
-    --gap: 10px;
-    --topbar-h: 46px;
+    --gap: 8px;
+    --topbar-h: 40px;
   }
 
   .route-btn {
@@ -402,13 +402,17 @@
   }
 
   .route-btn__badge {
-    width: 34px;
-    height: 34px;
-    font-size: 16px;
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+  }
+
+  .route-btn__kicker {
+    font-size: 10.5px;
   }
 
   .route-btn__title {
-    font-size: 15px;
+    font-size: 13.5px;
   }
 
   .topbar__spacer {
@@ -464,16 +468,17 @@
   }
 
   .fab {
-    width: 42px;
-    height: 42px;
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
   }
 
   .journey-host {
     left: var(--gap);
     right: var(--gap);
-    top: calc(var(--safe-t) + var(--gap) + var(--topbar-h) + 8px);
+    top: calc(var(--safe-t) + var(--gap) + var(--topbar-h) + 6px);
     width: auto;
-    max-height: calc(100% - var(--safe-t) - var(--topbar-h) - var(--dock-h) - 36px);
+    max-height: calc(100% - var(--safe-t) - var(--topbar-h) - var(--dock-h) - 24px);
   }
 
   body:has(.panel) .journey-host,
@@ -482,10 +487,12 @@
   }
 
   body:has(.journey.is-expanded) .style-host,
-  body:has(.journey.is-expanded) .fabs {
+  body:has(.journey.is-expanded) .fabs,
+  #app[data-playing='true'] .style-host,
+  #app[data-playing='true'] .fabs {
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.16s ease;
+    transition: opacity 0.2s ease;
   }
 }
 

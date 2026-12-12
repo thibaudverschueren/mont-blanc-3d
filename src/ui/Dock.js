@@ -64,7 +64,7 @@ export function mountDock(el, { store, actions }) {
           <span class="stat stat--elev" data-ref="elev"></span>
           <span class="stat stat--temp" data-ref="temp"></span>
           <span class="stat stat--o2" data-ref="o2"></span>
-          <span class="stat" data-ref="time"></span>
+          <span class="stat stat--time" data-ref="time"></span>
         </div>
         <div class="controls">
           <button class="btn btn--icon btn--soft" data-action="prev" title="Vorige stop (←)">${icon('skipBack')}<span class="sr-only">Vorige stop</span></button>

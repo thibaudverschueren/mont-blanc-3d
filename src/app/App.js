@@ -587,6 +587,7 @@ export class App {
     store.watch((s) => s.landmarkId, (id) => viewer.setActiveLandmark(id));
     store.watch((s) => s.highlightRouteId, (id) => viewer.highlightRoute(id));
     store.watch((s) => s.follow, () => this.#syncFollow());
+    store.watch((s) => s.playing, (on) => viewer.setPlaying(on), { immediate: true });
   }
 
   #bindKeys() {

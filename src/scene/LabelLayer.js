@@ -17,6 +17,7 @@ export class LabelLayer {
     this.onSelect = onSelect;
     this.items = [];
     this.activeId = null;
+    this.playing = false;
     this.frame = 0;
     this.v = new THREE.Vector3();
     host.addEventListener('click', (e) => {
@@ -59,6 +60,10 @@ export class LabelLayer {
     for (const it of this.items) it.el?.classList.toggle('is-active', it.lm.id === id);
   }
 
+  setPlaying(on) {
+    this.playing = Boolean(on);
+  }
+
   /** Grove zichtlijn-test over het hoogteveld (goedkoper dan raycasten op de mesh). */
   #occluded(from, to) {
     const m = this.model;
@@ -78,7 +83,9 @@ export class LabelLayer {
     if (!this.items.length) return;
     this.frame++;
     const compact = width < 640;
-    const minDx = compact ? 88 : 112;
+    const minDx = compact ? 104 : 112;
+    const minDy = compact ? 34 : 22;
+    const maxPins = compact ? (this.playing ? 2 : 5) : Infinity;
     const visible = [];
 
     for (const [i, it] of this.items.entries()) {
@@ -104,9 +111,9 @@ export class LabelLayer {
     });
     const placed = [];
     for (const it of visible) {
-      const clash = placed.some((p) => Math.abs(p.x - it.x) < minDx && Math.abs(p.y - it.y) < 22);
+      const clash = placed.some((p) => Math.abs(p.x - it.x) < minDx && Math.abs(p.y - it.y) < minDy);
       const active = it.lm.id === this.activeId;
-      const show = active || !clash;
+      const show = active || (!clash && placed.length < maxPins);
       it.el.classList.toggle('is-hidden', !show);
       it.el.classList.toggle('is-behind', it.occluded && !active);
       if (!show) continue;

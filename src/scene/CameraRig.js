@@ -9,6 +9,46 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 
+/** Maximale terreinhoogte rond (x, z) zodat camera's geen kliffen of toppen schampen. */
+function safeGroundY(model, x, z, radius = 1.8) {
+  if (!model) return -Infinity;
+  let maxY = model.contains(x, z) ? model.surfaceY(x, z) : -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const sx = x + Math.cos(a) * radius;
+    const sz = z + Math.sin(a) * radius;
+    if (model.contains(sx, sz)) maxY = Math.max(maxY, model.surfaceY(sx, sz));
+  }
+  if (radius >= 2.0) {
+    const half = radius * 0.5;
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      const sx = x + Math.cos(a) * half;
+      const sz = z + Math.sin(a) * half;
+      if (model.contains(sx, sz)) maxY = Math.max(maxY, model.surfaceY(sx, sz));
+    }
+  }
+  return maxY;
+}
+
+/** Tilt de camera omhoog als een bergrug tussen kijkoog `pos` en doel `look` ligt. */
+function clearSightline(model, pos, look, clearance = 1.6) {
+  if (!model) return;
+  let maxExtra = 0;
+  for (let i = 1; i <= 12; i++) {
+    const f = i / 13;
+    const rx = look.x + (pos.x - look.x) * f;
+    const rz = look.z + (pos.z - look.z) * f;
+    if (!model.contains(rx, rz)) continue;
+    const ry = look.y + (pos.y - look.y) * f;
+    const needY = model.surfaceY(rx, rz) + clearance;
+    if (needY > ry) maxExtra = Math.max(maxExtra, (needY - ry) / f);
+  }
+  if (maxExtra > 0) pos.y += Math.min(maxExtra, 22);
+  const safe = safeGroundY(model, pos.x, pos.z, 2.0);
+  if (Number.isFinite(safe)) pos.y = Math.max(pos.y, safe + clearance + 1.2);
+}
+
 export class CameraRig {
   constructor(camera, domElement, { onUserMove } = {}) {
     this.camera = camera;
@@ -19,9 +59,9 @@ export class CameraRig {
     c.rotateSpeed = 0.72;
     c.zoomSpeed = 0.85;
     c.panSpeed = 0.85;
-    c.minDistance = 5.5;
+    c.minDistance = 7.0;
     c.maxDistance = 260;
-    c.maxPolarAngle = Math.PI * 0.48;
+    c.maxPolarAngle = Math.PI * 0.44;
     c.screenSpacePanning = false;
     c.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
@@ -87,12 +127,13 @@ export class CameraRig {
   }
 
   /**
-   * Traag rondcirkelen rond `center`. `frameY` geeft (eenmalig, bij de eerste frame) de
-   * gewenste verticale schermpositie in NDC, zodat het onderwerp boven een kaart blijft.
+   * Traag zwaaien langs de open dalzijde rond `center`. `frameY` geeft (eenmalig, bij
+   * het eerste frame) de gewenste verticale schermpositie in NDC, boven een kaart.
    */
-  startOrbit(center, { frameY } = {}) {
+  startOrbit(center, { frameY, scenicDir } = {}) {
     const offset = this.camera.position.clone().sub(center);
-    this.orbit = { center: center.clone(), angle: Math.atan2(offset.z, offset.x), frameY, ndcY: null };
+    const baseAngle = scenicDir ? Math.atan2(scenicDir.z, scenicDir.x) : Math.atan2(offset.z, offset.x);
+    this.orbit = { center: center.clone(), baseAngle, phase: 0, frameY, ndcY: null };
     this.fly = null;
   }
 
@@ -105,14 +146,18 @@ export class CameraRig {
     const look = this.model.latLonToWorld(landmark.lat, landmark.lon, 0.6);
     const off = landmark.camOffset || [-12, 9, 12];
     const pos = look.clone().add(new THREE.Vector3(off[0], off[1], off[2]).multiplyScalar(zoom));
-    pos.y = Math.max(pos.y, this.model.surfaceY(pos.x, pos.z) + 2.8);
+    const safe = safeGroundY(this.model, pos.x, pos.z, 2.0);
+    if (Number.isFinite(safe)) pos.y = Math.max(pos.y, safe + 3.4);
+    clearSightline(this.model, pos, look, 1.6);
     return { pos, look };
   }
 
   /** Inzoomen richting een punt op het terrein (dubbeltik). */
   zoomToward(point, factor = 0.52) {
     const pos = point.clone().add(this.camera.position.clone().sub(point).multiplyScalar(factor));
-    pos.y = Math.max(pos.y, this.model.surfaceY(pos.x, pos.z) + 2.4);
+    const safe = safeGroundY(this.model, pos.x, pos.z, 1.8);
+    if (Number.isFinite(safe)) pos.y = Math.max(pos.y, safe + 2.8);
+    clearSightline(this.model, pos, point, 1.4);
     this.flyTo(pos, point);
   }
 
@@ -127,12 +172,21 @@ export class CameraRig {
       target.lerpVectors(f.fromLook, f.toLook, k);
       // lichte boog omhoog zodat we niet door bergen vliegen
       cam.position.y += Math.sin(k * Math.PI) * Math.min(14, f.fromPos.distanceTo(f.toPos) * 0.18);
+      if (this.model) {
+        const safe = safeGroundY(this.model, cam.position.x, cam.position.z, 2.2);
+        if (Number.isFinite(safe)) cam.position.y = Math.max(cam.position.y, safe + 3.8);
+        clearSightline(this.model, cam.position, target, 1.4);
+      }
       if (f.t >= 1) this.fly = null;
     } else if (this.orbit) {
       const o = this.orbit;
-      o.angle += dt * 0.11;
-      const want = new THREE.Vector3(o.center.x + Math.cos(o.angle) * 9.2, o.center.y + 5.4, o.center.z + Math.sin(o.angle) * 9.2);
-      if (this.model) want.y = Math.max(want.y, this.model.surfaceY(want.x, want.z) + 3.2);
+      o.phase += dt * 0.22;
+      const angle = o.baseAngle + Math.sin(o.phase) * 0.72;
+      const want = new THREE.Vector3(o.center.x + Math.cos(angle) * 9.2, o.center.y + 5.4, o.center.z + Math.sin(angle) * 9.2);
+      if (this.model) {
+        const safe = safeGroundY(this.model, want.x, want.z, 2.2);
+        if (Number.isFinite(safe)) want.y = Math.max(want.y, safe + 4.2);
+      }
       const look = o.center.clone().add(new THREE.Vector3(0, 0.6, 0));
       o.ndcY ??= o.frameY?.() ?? 0;
       if (o.ndcY) {
@@ -143,19 +197,48 @@ export class CameraRig {
         const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
         look.addScaledVector(up, -o.ndcY * want.distanceTo(look) * tanV);
       }
+      if (this.model) clearSightline(this.model, want, look, 1.8);
       const a = 1 - Math.exp(-2.2 * dt);
       cam.position.lerp(want, a);
       target.lerp(look, a);
     } else if (this.follow) {
       cam.position.lerp(this.follow.pos, 1 - Math.exp(-3.0 * dt));
       target.lerp(this.follow.look, 1 - Math.exp(-5.8 * dt));
+    } else if (this.model) {
+      // Handmatig pannen over hellingen tilt doel én camera mee boven de grond.
+      const halfW = this.model.worldW / 2 - 2;
+      const halfD = this.model.worldD / 2 - 2;
+      target.x = THREE.MathUtils.clamp(target.x, -halfW, halfW);
+      target.z = THREE.MathUtils.clamp(target.z, -halfD, halfD);
+      const targetGround = this.model.surfaceY(target.x, target.z);
+      if (target.y < targetGround - 0.15) {
+        const lift = targetGround - target.y;
+        target.y += lift;
+        cam.position.y += lift;
+      }
     }
 
     this.controls.update();
 
     if (this.model) {
-      const ground = this.model.surfaceY(cam.position.x, cam.position.z) + 1.2;
-      if (this.model.contains(cam.position.x, cam.position.z) && cam.position.y < ground) cam.position.y = ground;
+      const safe = safeGroundY(this.model, cam.position.x, cam.position.z, 1.8);
+      let minCamY = Number.isFinite(safe) ? safe + 2.2 : -Infinity;
+      const toTarget = target.clone().sub(cam.position);
+      const dist = toTarget.length();
+      if (dist > 1e-4) {
+        const dir = toTarget.divideScalar(dist);
+        for (const d of [0.8, 1.6, 2.6]) {
+          if (d >= dist * 0.65) break;
+          const p = cam.position.clone().addScaledVector(dir, d);
+          if (!this.model.contains(p.x, p.z)) continue;
+          const need = this.model.surfaceY(p.x, p.z) + 1.1;
+          if (p.y < need) minCamY = Math.max(minCamY, cam.position.y + (need - p.y));
+        }
+      }
+      if (cam.position.y < minCamY) {
+        cam.position.y = minCamY;
+        cam.lookAt(target);
+      }
     }
   }
 
@@ -168,7 +251,7 @@ export class CameraRig {
  * Volgcamera voor voortgang t: schuin achter de touwgroep, aan de kant van het open dal,
  * met een "macrorichting" over een breder stuk zodat haarspeldbochten niet doen zwiepen.
  */
-export function followFrame(profile, model, t, scenicDir) {
+export function followFrame(profile, model, t, scenicDir, aspect = 1.6) {
   const tt = Math.max(0, Math.min(1, t));
   const pt = profile.positionAt(tt);
   const halfMin = tt < 0.5 ? 0 : 0.5;
@@ -181,10 +264,17 @@ export function followFrame(profile, model, t, scenicDir) {
 
   const left = new THREE.Vector3(-macro.z, 0, macro.x);
   const valley = left.dot(scenicDir) >= 0 ? left : left.multiplyScalar(-1);
-  const dir = new THREE.Vector3().addScaledVector(macro, -0.58).addScaledVector(valley, 0.82).normalize();
+  // Hellingsafhankelijke dalverschuiving: bergop iets achterlangs, bergaf juist vooruit kijken.
+  const slopeBias = THREE.MathUtils.clamp((back.y - fwd.y) * 1.4, -0.46, 0.46);
+  const dir = new THREE.Vector3().addScaledVector(macro, slopeBias).addScaledVector(valley, 0.88).normalize();
+  const portrait = aspect < 0.85;
+  const dist = portrait ? 12.4 : 10.6;
+  const lift = portrait ? 7.0 : 6.2;
 
-  const pos = pt.clone().addScaledVector(dir, 10.6).add(new THREE.Vector3(0, 6.2, 0));
-  pos.y = Math.max(pos.y, model.surfaceY(pos.x, pos.z) + 4.8);
+  const pos = pt.clone().addScaledVector(dir, dist).add(new THREE.Vector3(0, lift, 0));
+  const safe = safeGroundY(model, pos.x, pos.z, 2.2);
+  if (Number.isFinite(safe)) pos.y = Math.max(pos.y, safe + 4.4);
   const look = pt.clone().addScaledVector(macro, 1.2).add(new THREE.Vector3(0, 0.55, 0));
+  clearSightline(model, pos, look, 1.8);
   return { pos, look };
 }

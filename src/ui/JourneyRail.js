@@ -50,7 +50,7 @@ function buildRouteMilestones(route) {
  * - of de 9-daagse "Hele vakantie"-tijdlijn (17–25 jul) met automatische markering.
  */
 export function mountJourneyRail(el, { store, actions }) {
-  let bar = null;
+  let bars = [];
   let mobileExpanded = false;
 
   el.addEventListener('click', (e) => {
@@ -90,6 +90,9 @@ export function mountJourneyRail(el, { store, actions }) {
     const chIdx = vac.chapterIndex;
     const activeCh = VACATION_CHAPTERS[chIdx] || VACATION_CHAPTERS[0];
     const pauseEv = s.pause?.event;
+    const isPausing = Boolean(s.pause || vac.duration > 0);
+    const tickerTimes = pauseEv?.times?.length ? pauseEv.times : activeCh.times || [];
+    const showNote = isPausing || !tickerTimes.length;
     const activeBarPct = s.pause
       ? Math.min(100, (s.pause.elapsed / Math.max(0.1, s.pause.duration)) * 100)
       : vac.duration > 0
@@ -97,7 +100,7 @@ export function mountJourneyRail(el, { store, actions }) {
       : 0;
 
     return html`
-      <div class="card journey ${mobileExpanded ? 'is-expanded' : ''}" role="region" aria-label="Hele vakantie tijdlijn">
+      <div class="card journey ${mobileExpanded ? 'is-expanded' : ''} ${isPausing ? 'is-pausing' : ''}" role="region" aria-label="Hele vakantie tijdlijn">
         <header class="journey__head">
           <div class="journey__head-text">
             <span class="journey__kicker">Hele vakantie · Dag ${chIdx + 1}/9</span>
@@ -111,17 +114,24 @@ export function mountJourneyRail(el, { store, actions }) {
         </header>
 
         <div class="journey__ticker">
-          <div class="journey__ticker-top">
-            <span class="chip chip--accent">${activeCh.date}</span>
-            <b>${pauseEv ? `${activeCh.title} · ${pauseEv.landmark?.short || ''}` : activeCh.title}</b>
+          <div class="journey__ticker-row">
+            <button class="journey__ticker-main" data-action="expand-journey" aria-expanded="${mobileExpanded}">
+              <span class="chip ${s.pause ? 'chip--warn' : 'chip--accent'}">${activeCh.date}</span>
+              <b class="journey__ticker-title">${pauseEv ? `${activeCh.title} · ${pauseEv.landmark?.short || ''}` : activeCh.title}</b>
+              <span class="journey__ticker-chev">${icon('chevronDown')}</span>
+            </button>
+            <button class="btn btn--icon btn--soft journey__ticker-close" data-action="close-journey" title="Sluit tijdlijn">${icon('close')}</button>
           </div>
-          <div class="journey__times">
-            ${(pauseEv?.times?.length ? pauseEv.times : activeCh.times || []).map(([k, v]) => html`<span class="j-time"><span>${k}</span><b>${v}</b></span>`)}
-          </div>
-          <p class="journey__note">${pauseEv?.note || activeCh.note}</p>
-          ${s.pause || vac.duration > 0
-            ? html`<div class="journey__bar"><div data-bar style="width:${activeBarPct.toFixed(1)}%"></div></div>`
+          ${tickerTimes.length || s.pause
+            ? html`<div class="journey__ticker-sub">
+                <div class="journey__times">
+                  ${tickerTimes.map(([k, v]) => html`<span class="j-time"><span>${k}</span><b>${v}</b></span>`)}
+                </div>
+                ${s.pause ? html`<button class="journey__ticker-go" data-action="resume">${icon('play')} Verder</button>` : ''}
+              </div>`
             : ''}
+          ${showNote ? html`<p class="journey__note">${pauseEv?.note || activeCh.note}</p>` : ''}
+          ${isPausing ? html`<div class="journey__bar"><div data-bar style="width:${activeBarPct.toFixed(1)}%"></div></div>` : ''}
         </div>
 
         <div class="journey__list">
@@ -184,10 +194,12 @@ export function mountJourneyRail(el, { store, actions }) {
     const activeIdx = activeMilestoneIndex(items, s.progress, s.pause?.event?.key);
     const activeItem = items[activeIdx] || items[0];
     const isPause = Boolean(s.pause);
+    const tickerTimes = activeItem?.times || [];
+    const showNote = isPause || !tickerTimes.length;
     const barPct = isPause ? Math.min(100, (s.pause.elapsed / Math.max(0.1, s.pause.duration)) * 100) : 0;
 
     return html`
-      <div class="card journey ${mobileExpanded ? 'is-expanded' : ''}" role="region" aria-label="Etappe-overzicht">
+      <div class="card journey ${mobileExpanded ? 'is-expanded' : ''} ${isPause ? 'is-pausing' : ''}" role="region" aria-label="Etappe-overzicht">
         <header class="journey__head">
           <div class="journey__head-text">
             <span class="journey__kicker">${def.name} · ${def.grade}</span>
@@ -201,14 +213,23 @@ export function mountJourneyRail(el, { store, actions }) {
         </header>
 
         <div class="journey__ticker">
-          <div class="journey__ticker-top">
-            <span class="chip ${isPause ? 'chip--warn' : 'chip--accent'}">${activeItem?.badge || (s.progress >= 0.5 ? 'Terug' : 'Heen')}</span>
-            <b>${activeItem?.title || def.name}${activeItem?.elev ? ` · ${fmtElev(activeItem.elev)}` : ''}</b>
+          <div class="journey__ticker-row">
+            <button class="journey__ticker-main" data-action="expand-journey" aria-expanded="${mobileExpanded}">
+              <span class="chip ${isPause ? 'chip--warn' : 'chip--accent'}">${activeItem?.badge || (s.progress >= 0.5 ? 'Terug' : 'Heen')}</span>
+              <b class="journey__ticker-title">${activeItem?.title || def.name}${activeItem?.elev ? ` · ${fmtElev(activeItem.elev)}` : ''}</b>
+              <span class="journey__ticker-chev">${icon('chevronDown')}</span>
+            </button>
+            <button class="btn btn--icon btn--soft journey__ticker-close" data-action="close-journey" title="Sluit overzicht">${icon('close')}</button>
           </div>
-          ${activeItem?.times?.length
-            ? html`<div class="journey__times">${activeItem.times.map(([k, v]) => html`<span class="j-time"><span>${k}</span><b>${v}</b></span>`)}</div>`
+          ${tickerTimes.length || isPause
+            ? html`<div class="journey__ticker-sub">
+                <div class="journey__times">
+                  ${tickerTimes.map(([k, v]) => html`<span class="j-time"><span>${k}</span><b>${v}</b></span>`)}
+                </div>
+                ${isPause ? html`<button class="journey__ticker-go" data-action="resume">${icon('play')} Verder</button>` : ''}
+              </div>`
             : ''}
-          ${activeItem?.note ? html`<p class="journey__note">${activeItem.note}</p>` : ''}
+          ${showNote && activeItem?.note ? html`<p class="journey__note">${activeItem.note}</p>` : ''}
           ${isPause ? html`<div class="journey__bar"><div data-bar style="width:${barPct.toFixed(1)}%"></div></div>` : ''}
         </div>
 
@@ -261,13 +282,13 @@ export function mountJourneyRail(el, { store, actions }) {
     const s = store.get();
     if (!s.journeyOpen || !s.route || s.panel === 'routes') {
       setHtml(el, '');
-      bar = null;
+      bars = [];
       return;
     }
 
     const prevScroll = el.querySelector('.journey__list')?.scrollTop ?? 0;
     setHtml(el, s.vacation?.active ? renderVacation(s) : renderSingleRoute(s));
-    bar = el.querySelector('[data-bar]');
+    bars = [...el.querySelectorAll('[data-bar]')];
 
     const list = el.querySelector('.journey__list');
     const activeRow = list?.querySelector('.j-item.is-active');
@@ -299,13 +320,14 @@ export function mountJourneyRail(el, { store, actions }) {
   store.watch(
     (s) => `${s.pause?.elapsed ?? ''}|${s.vacation?.elapsed ?? ''}`,
     () => {
-      if (!bar) return;
+      if (!bars.length) return;
       const s = store.get();
-      if (s.pause) {
-        bar.style.width = `${Math.min(100, (s.pause.elapsed / Math.max(0.1, s.pause.duration)) * 100).toFixed(1)}%`;
-      } else if (s.vacation?.active && s.vacation.duration > 0) {
-        bar.style.width = `${Math.min(100, (s.vacation.elapsed / Math.max(0.1, s.vacation.duration)) * 100).toFixed(1)}%`;
-      }
+      let pct = null;
+      if (s.pause) pct = Math.min(100, (s.pause.elapsed / Math.max(0.1, s.pause.duration)) * 100);
+      else if (s.vacation?.active && s.vacation.duration > 0) pct = Math.min(100, (s.vacation.elapsed / Math.max(0.1, s.vacation.duration)) * 100);
+      if (pct === null) return;
+      const w = `${pct.toFixed(1)}%`;
+      for (const b of bars) b.style.width = w;
     }
   );
 }

@@ -248,7 +248,7 @@ export class Viewer {
     if (!w || !this.profile) return;
     w.climbers.place(this.profile, t);
     w.routes.setProgress(t);
-    if (this.following && !this.rig.orbit) this.rig.setFollow(followFrame(this.profile, w.model, t, this.scenicDir));
+    if (this.following && !this.rig.orbit) this.rig.setFollow(followFrame(this.profile, w.model, t, this.scenicDir, this.camera.aspect));
   }
 
   setFollow(on) {
@@ -287,6 +287,10 @@ export class Viewer {
 
   setActiveLandmark(id) {
     this.labels.setActive(id);
+  }
+
+  setPlaying(on) {
+    this.labels.setPlaying(on);
   }
 
   /**
@@ -331,7 +335,8 @@ export class Viewer {
     const fitV = Math.atan(tanV * free) * 2;
     const fitH = Math.atan(tanV * this.camera.aspect * 0.94) * 2;
     const fov = Math.min(fitV, fitH);
-    const dist = Math.min(this.rig.controls.maxDistance - 5, Math.max(30, (sphere.radius * 1.02) / Math.sin(fov / 2)));
+    const padFactor = portrait > 0.3 ? 0.90 : 1.02;
+    const dist = Math.min(this.rig.controls.maxDistance - 5, Math.max(30, (sphere.radius * padFactor) / Math.sin(fov / 2)));
 
     // Midden van het vrije stuk ligt hoger dan het schermmidden: camera en doel mee verschuiven.
     const centerNdc = 1 - ((top + (h - top - bottom) / 2) / h) * 2;
@@ -362,7 +367,10 @@ export class Viewer {
   startCinema(landmarkId) {
     const lm = this.world?.config.landmarks.find((l) => l.id === landmarkId);
     if (!lm) return;
-    this.rig.startOrbit(this.world.model.latLonToWorld(lm.lat, lm.lon, 0.6), { frameY: () => this.#freeAreaCenterNdc() });
+    this.rig.startOrbit(this.world.model.latLonToWorld(lm.lat, lm.lon, 0.6), {
+      frameY: () => this.#freeAreaCenterNdc(),
+      scenicDir: this.scenicDir,
+    });
   }
 
   /** Verticaal midden (NDC) van het vrije beeld tussen bovenbalk en dock/pauzekaart. */

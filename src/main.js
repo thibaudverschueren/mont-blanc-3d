@@ -42,6 +42,7 @@ async function main() {
   const root = $('app');
   const toast = $('toast');
   app.store.watch((s) => s.mood, (mood) => (root.dataset.mood = mood), { immediate: true });
+  app.store.watch((s) => s.playing, (on) => (root.dataset.playing = on ? 'true' : 'false'), { immediate: true });
   let noticeTimer = 0;
   const statusText = (s) => (s.busy && s.ready ? 'Berg laden…' : s.styleLoading ? 'Satellietbeeld laden…' : '');
   app.store.watch(statusText, (text) => {
@@ -66,7 +67,8 @@ async function main() {
   app.viewer.getInsets = () => {
     const topbar = $('topbar').getBoundingClientRect();
     const dock = $('dock').getBoundingClientRect();
-    const journey = $('journey').firstElementChild?.getBoundingClientRect();
+    const journeyEl = $('journey').firstElementChild;
+    const journey = journeyEl && !journeyEl.classList.contains('is-expanded') ? journeyEl.getBoundingClientRect() : null;
     let top = topbar.bottom + 8;
     if (window.innerWidth <= 760 && journey?.height) top = Math.max(top, journey.bottom + 8);
     const bottom = dock.height ? window.innerHeight - dock.top + 8 : 150;
