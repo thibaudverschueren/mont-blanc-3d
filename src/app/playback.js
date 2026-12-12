@@ -1,8 +1,22 @@
-/** Hulpjes voor de routesimulatie: events op de tijdlijn, sfeer per moment, pauzeduur. */
+/** Hulpjes voor de routesimulatie: kalm tempo per vervoerstype, events, sfeer en actieve mijlpaal. */
 
-const DEFAULT_PAUSE = { sleep: 5, summit: 4, finish: 5 };
+const DEFAULT_PAUSE = { sleep: 6.5, summit: 6.0, info: 5.5, finish: 6.0 };
 
-export const pauseSeconds = (ev) => ev.pause ?? DEFAULT_PAUSE[ev.type] ?? 4;
+export const pauseSeconds = (ev, speed = 1) => {
+  const base = ev.pause ?? DEFAULT_PAUSE[ev.type] ?? 5;
+  return speed > 1 ? base * 0.65 : base;
+};
+
+/**
+ * Rustig, documentaire-achtig voortgangstempo per seconde op basis van het actieve etappetype:
+ * - tandradtrein & kabelbaan schuiven traag genoeg om mee te lezen en de omgeving te bekijken
+ * - alpinisten stappen op een natuurlijk, ontspannen wandeltempo langs de haarspeldbochten.
+ */
+export function stepSpeed(sample, speed = 1) {
+  const kind = sample?.kind;
+  const base = kind === 'rail' ? 0.004 : kind === 'cablecar' ? 0.0046 : 0.0082;
+  return base * (speed || 1);
+}
 
 /** Events (gesorteerd) die tussen voortgang a en b vallen en nog niet afgespeeld zijn. */
 export function eventsBetween(events, a, b, triggered) {
@@ -21,7 +35,21 @@ export function moodAt(events, t) {
   return mood;
 }
 
-/** Klokuur dat bij een event hoort (bv. "Vertrek 04:45"), handig voor de pauzekaart. */
+/** Index van het huidige/meest recente tijdlijnpunt bij voortgang t. */
+export function activeMilestoneIndex(milestones, t, activePauseKey = null) {
+  if (!milestones.length) return 0;
+  if (activePauseKey) {
+    const exact = milestones.findIndex((m) => m.key === activePauseKey);
+    if (exact !== -1) return exact;
+  }
+  let idx = 0;
+  for (let i = 0; i < milestones.length; i++) {
+    if (milestones[i].t <= t + 0.003) idx = i;
+  }
+  return idx;
+}
+
+/** Klokuur dat bij een event hoort (bv. [["Vertrek", "04:45"]]). */
 export function eventTimes(ev) {
   return Array.isArray(ev.times) ? ev.times : [];
 }

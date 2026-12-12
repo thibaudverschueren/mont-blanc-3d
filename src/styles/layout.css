@@ -332,19 +332,26 @@
   pointer-events: auto;
 }
 
-/* ── Pauzekaart ────────────────────────────────────────────────────────── */
-.pause-host {
+/* ── Zijbalk-tijdlijn (links op desktop, compacte bovenstrook op mobiel) ── */
+.journey-host {
   position: absolute;
-  left: 50%;
-  bottom: calc(var(--safe-b) + var(--dock-h) + 2 * var(--gap));
-  transform: translateX(-50%);
-  width: min(430px, calc(100% - 2 * var(--gap)));
-  z-index: 45;
+  left: calc(var(--safe-l) + var(--gap));
+  top: calc(var(--safe-t) + var(--gap) + var(--topbar-h) + 10px);
+  width: 316px;
+  max-height: calc(100% - var(--safe-t) - var(--topbar-h) - var(--dock-h) - 108px);
+  display: flex;
+  flex-direction: column;
+  z-index: 28;
   pointer-events: none;
 }
 
-.pause-host > * {
+.journey-host:empty {
+  display: none;
+}
+
+.journey-host > * {
   pointer-events: auto;
+  min-height: 0;
 }
 
 /* ── Toast ─────────────────────────────────────────────────────────────── */
@@ -448,6 +455,19 @@
   .fab {
     width: 42px;
     height: 42px;
+  }
+
+  .journey-host {
+    left: var(--gap);
+    right: var(--gap);
+    top: calc(var(--safe-t) + var(--gap) + var(--topbar-h) + 8px);
+    width: auto;
+    max-height: calc(100% - var(--safe-t) - var(--topbar-h) - var(--dock-h) - 36px);
+  }
+
+  body:has(.panel) .journey-host,
+  body:has(.sheet.card) .journey-host {
+    display: none;
   }
 }
 

@@ -251,7 +251,7 @@ export class Climbers {
 
   update(dt, time) {
     this.moving = Math.max(0, this.moving - dt * 2.5);
-    if (this.moving > 0.02) this.walk += dt * 10 * (0.4 + 0.6 * this.moving);
+    if (this.moving > 0.02) this.walk += dt * 7.2 * (0.4 + 0.6 * this.moving);
     for (const team of this.teams) {
       team.climbers.forEach((c, i) => {
         const phase = this.walk + i * 1.4;

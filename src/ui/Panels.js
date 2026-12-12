@@ -31,14 +31,25 @@ function panelFrame(side, title, body, extraClass = '') {
 
 // ── Routes ────────────────────────────────────────────────────────────────
 
+function vacationPromo(s) {
+  const on = Boolean(s.vacation?.active);
+  return html`<button class="vac-banner ${on ? 'is-on' : ''}" data-action="play-vacation">
+    <span class="vac-banner__icon">${icon('play')}</span>
+    <span class="vac-banner__text">
+      <b>Speel hele vakantie (17–25 jul)</b>
+      <small>9 dagen · École de Glace · Gran Paradiso · Mont Blanc</small>
+    </span>
+  </button>`;
+}
+
 function routesBody(s) {
-  return ROUTE_MENU.map(
+  return html`${vacationPromo(s)}${ROUTE_MENU.map(
     (group) => html`<h3 class="panel__group">${group.title}</h3>
       ${group.items.map(({ sceneId, profileId }) => {
         const scene = SCENES[sceneId];
         const p = scene.profiles[profileId];
         const t = walkTotals(scene, p);
-        const on = s.sceneId === sceneId && s.profileId === profileId;
+        const on = s.sceneId === sceneId && s.profileId === profileId && !s.vacation?.active;
         return html`<button class="route-card ${on ? 'is-on' : ''}" data-scene="${sceneId}" data-profile="${profileId}" aria-current="${on}">
           <div class="route-card__top">
             <span class="route-card__name">${p.name}</span>
@@ -54,7 +65,7 @@ function routesBody(s) {
           </div>
         </button>`;
       })}`
-  );
+  )}`;
 }
 
 // ── Weer ──────────────────────────────────────────────────────────────────
@@ -119,7 +130,7 @@ function weatherBody(s) {
 // ── Planning ──────────────────────────────────────────────────────────────
 
 function planBody(s) {
-  return TRIP_DAYS.map((d) => {
+  return html`${vacationPromo(s)}${TRIP_DAYS.map((d) => {
     const [dow, num] = d.date.split(' ');
     const on = s.dayId === d.id;
     return html`<button class="day ${on ? 'is-on' : ''}" data-day="${d.id}" aria-expanded="${on}">
@@ -131,12 +142,17 @@ function planBody(s) {
       ${on
         ? html`<span class="day__more">
             <p>${d.summary}</p>
+            ${d.schedule
+              ? html`<div class="day__sched">
+                  ${d.schedule.map(([time, name, desc]) => html`<div class="day__sched-row"><b>${time}</b><span><strong>${name}:</strong> ${desc}</span></div>`)}
+                </div>`
+              : ''}
             <p>${icon('bed', 'inline')} ${d.sleep}</p>
             ${d.tips ? html`<p class="day__tip">${icon('info')} <span>${d.tips}</span></p>` : ''}
           </span>`
         : ''}
     </button>`;
-  });
+  })}`;
 }
 
 // ── Montage ───────────────────────────────────────────────────────────────
@@ -145,6 +161,10 @@ export function mountPanels(host, { store, actions }) {
   host.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) {
       actions.closePanel();
+      return;
+    }
+    if (e.target.closest('[data-action="play-vacation"]')) {
+      actions.startVacation(0);
       return;
     }
     const card = e.target.closest('[data-scene]');

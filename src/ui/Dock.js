@@ -1,5 +1,6 @@
 import { html, setHtml } from '../core/dom.js';
 import { fmtDuration, fmtElev, fmtTemp, oxygenPct } from '../core/format.js';
+import { VACATION_CHAPTERS } from '../data/trip.js';
 import { weatherAt } from '../services/weather.js';
 import { icon } from './icons.js';
 
@@ -13,15 +14,18 @@ const STEP_KEYS = { ArrowLeft: -0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowU
 
 /**
  * Dock onderaan: waar is de touwgroep (fase, etappe, hoogte, weer, tijd), bediening
- * (vorige/afspelen/volgende/volgen) en het hoogteprofiel als tijdlijn.
+ * (vorige/afspelen/volgende, snelheid 1x/2x, tijdlijn-overzicht, camera-volgen) en hoogteprofiel.
  */
 export function mountDock(el, { store, actions }) {
   let refs = null;
   let range = { min: 0, max: 1 };
+  let lastPlaying = null;
+  let lastTerug = null;
+  let lastStageKey = null;
+  let lastSpeed = null;
 
   const norm = (elev) => (elev - range.min) / (range.max - range.min);
 
-  // ── statische opbouw per route ──
   const build = () => {
     const s = store.get();
     const route = s.route;
@@ -31,6 +35,11 @@ export function mountDock(el, { store, actions }) {
       return;
     }
     el.className = 'dock card';
+    lastPlaying = null;
+    lastTerug = null;
+    lastStageKey = null;
+    lastSpeed = null;
+
     const samples = route.profile.samples;
     let min = Infinity;
     let max = -Infinity;
@@ -90,16 +99,22 @@ export function mountDock(el, { store, actions }) {
           <div class="scrub__knob" data-ref="knob"><div class="scrub__dot" data-ref="dot"></div></div>
           <div class="scrub__labels"><span>Start</span><span>Top</span><span>Terug</span></div>
         </div>
-        <button class="btn btn--soft follow-btn" data-action="follow" data-ref="follow" title="Camera volgt de touwgroep">
-          ${icon('locate')}<span class="follow-btn__label">Volgen</span>
-        </button>
+        <div class="dock__right">
+          <button class="btn btn--soft speed-btn" data-action="speed" data-ref="speed" title="Afspeelsnelheid (1x of 2x)">1×</button>
+          <button class="btn btn--icon btn--soft" data-action="journey" data-ref="journey" title="Route-overzicht &amp; tijden">
+            ${icon('list')}<span class="sr-only">Overzicht</span>
+          </button>
+          <button class="btn btn--soft follow-btn" data-action="follow" data-ref="follow" title="Camera volgt de touwgroep">
+            ${icon('locate')}<span class="follow-btn__label">Volgen</span>
+          </button>
+        </div>
       `
     );
     refs = Object.fromEntries([...el.querySelectorAll('[data-ref]')].map((n) => [n.dataset.ref, n]));
     update();
   };
 
-  // ── dynamische delen (elke frame tijdens afspelen) ──
+  // ── dynamische delen (zonder DOM-elementen te slopen waarop geklikt wordt!) ──
   const update = () => {
     if (!refs) return;
     const s = store.get();
@@ -108,10 +123,25 @@ export function mountDock(el, { store, actions }) {
     const terug = t >= 0.5;
     const { date, title } = splitStage(smp.stageName);
 
-    refs.phase.className = `phase phase--${terug ? 'terug' : 'heen'}`;
-    setHtml(refs.phase, html`${icon(terug ? 'arrowDown' : 'arrowUp')}${terug ? 'Terug' : 'Heen'}`);
-    refs.date.textContent = s.clockText || date;
-    setHtml(refs.stage, html`${smp.kind === 'rail' ? icon('train', 'inline') : smp.kind === 'cablecar' ? icon('gondola', 'inline') : ''} ${title}`);
+    if (terug !== lastTerug) {
+      lastTerug = terug;
+      refs.phase.className = `phase phase--${terug ? 'terug' : 'heen'}`;
+      setHtml(refs.phase, html`${icon(terug ? 'arrowDown' : 'arrowUp')}${terug ? 'Terug' : 'Heen'}`);
+    }
+
+    const vacCh = s.vacation?.active ? VACATION_CHAPTERS[s.vacation.chapterIndex] : null;
+    refs.date.textContent = vacCh ? `${vacCh.date} · Dag ${vacCh.dayNum}/9` : s.clockText || date;
+
+    const stageTitle = vacCh && (vacCh.kind === 'focus' || vacCh.kind === 'overview') ? vacCh.title : title;
+    const stageKey = `${smp.kind}|${stageTitle}`;
+    if (stageKey !== lastStageKey) {
+      lastStageKey = stageKey;
+      const showTransport = !vacCh || vacCh.kind === 'route';
+      setHtml(
+        refs.stage,
+        html`${showTransport && smp.kind === 'rail' ? icon('train', 'inline') : showTransport && smp.kind === 'cablecar' ? icon('gondola', 'inline') : ''} ${stageTitle}`
+      );
+    }
 
     refs.elev.textContent = fmtElev(smp.elev);
     const w = s.weather ? weatherAt(s.weather, smp.elev, s.snowScale) : null;
@@ -119,8 +149,22 @@ export function mountDock(el, { store, actions }) {
     setHtml(refs.o2, html`${icon('lungs')}O₂ ${oxygenPct(smp.elev)}%`);
     setHtml(refs.time, html`${icon('clock')}${fmtDuration(smp.walkMin)}<span class="stat__extra">&nbsp;/ ${fmtDuration(s.route.totals.totalWalkMin)}</span>`);
 
-    setHtml(refs.play, s.playing ? html`${icon('pause')}<span class="sr-only">Pauze</span>` : html`${icon('play')}<span class="sr-only">Afspelen</span>`);
-    refs.play.title = s.playing ? 'Pauze (spatie)' : 'Afspelen (spatie)';
+    // Play/Pause-knop alleen bij échte toestandswissel opnieuw opbouwen → klikken op PC werkt altijd!
+    if (s.playing !== lastPlaying) {
+      lastPlaying = s.playing;
+      setHtml(refs.play, s.playing ? html`${icon('pause')}<span class="sr-only">Pauze</span>` : html`${icon('play')}<span class="sr-only">Afspelen</span>`);
+      refs.play.title = s.playing ? 'Pauze (spatie)' : 'Afspelen (spatie)';
+      refs.play.setAttribute('aria-pressed', String(s.playing));
+    }
+
+    if (s.speed !== lastSpeed) {
+      lastSpeed = s.speed;
+      refs.speed.textContent = `${s.speed}×`;
+      refs.speed.classList.toggle('is-on', s.speed > 1);
+    }
+
+    refs.journey.classList.toggle('is-on', s.journeyOpen);
+    refs.journey.setAttribute('aria-pressed', String(s.journeyOpen));
     refs.follow.classList.toggle('is-on', s.follow);
     refs.follow.setAttribute('aria-pressed', String(s.follow));
 
@@ -130,10 +174,9 @@ export function mountDock(el, { store, actions }) {
     refs.dot.style.bottom = `${(norm(smp.elev) * 100).toFixed(2)}%`;
     refs.scrub.classList.toggle('is-terug', terug);
     refs.scrub.setAttribute('aria-valuenow', String(Math.round(t * 100)));
-    refs.scrub.setAttribute('aria-valuetext', `${terug ? 'Terug' : 'Heen'}, ${fmtElev(smp.elev)}, ${title}`);
+    refs.scrub.setAttribute('aria-valuetext', `${terug ? 'Terug' : 'Heen'}, ${fmtElev(smp.elev)}, ${stageTitle}`);
   };
 
-  // ── invoer ──
   el.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -145,6 +188,8 @@ export function mountDock(el, { store, actions }) {
     if (btn.dataset.action === 'play') actions.togglePlay();
     if (btn.dataset.action === 'prev') actions.step(-1);
     if (btn.dataset.action === 'next') actions.step(1);
+    if (btn.dataset.action === 'speed') actions.toggleSpeed();
+    if (btn.dataset.action === 'journey') actions.toggleJourney();
     if (btn.dataset.action === 'follow') actions.setFollow(!store.get().follow);
   });
 
@@ -178,11 +223,13 @@ export function mountDock(el, { store, actions }) {
     e.preventDefault();
   });
 
-  // Dockhoogte doorgeven aan de rest van de lay-out (panelen, knoppen, pauzekaart).
   new ResizeObserver(() => {
     document.documentElement.style.setProperty('--dock-h', `${Math.round(el.offsetHeight)}px`);
   }).observe(el);
 
   store.watch((s) => s.route, build, { immediate: true });
-  store.watch((s) => `${s.progress}|${s.playing}|${s.follow}|${s.clockText}|${s.weather?.id}|${s.snowScale}`, update);
+  store.watch(
+    (s) => `${s.progress}|${s.playing}|${s.speed}|${s.journeyOpen}|${s.vacation?.chapterIndex ?? ''}|${s.follow}|${s.clockText}|${s.weather?.id}|${s.snowScale}`,
+    update
+  );
 }

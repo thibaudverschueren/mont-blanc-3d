@@ -1,12 +1,11 @@
 import { createStore } from '../core/store.js';
 import { isTypingTarget } from '../core/dom.js';
 import { SCENES } from '../data/scenes.js';
-import { TRIP_DAYS } from '../data/trip.js';
+import { TRIP_DAYS, VACATION_CHAPTERS } from '../data/trip.js';
 import { Viewer } from '../scene/Viewer.js';
 import { fetchLiveWeather, presetWeather } from '../services/weather.js';
-import { moodAt, eventsBetween, pauseSeconds } from './playback.js';
+import { moodAt, eventsBetween, pauseSeconds, stepSpeed } from './playback.js';
 
-const SPEED = 0.021; // voortgang per seconde (~48 s voor heen + terug)
 const LIVE_TTL_MS = 15 * 60 * 1000;
 const STYLE_KEY = 'mb3d.mapStyle';
 
@@ -17,6 +16,12 @@ function storedMapStyle() {
   } catch {
     return 'cartoon';
   }
+}
+
+function resolveChapterBound(route, bound, fallbackT) {
+  if (!bound || !route) return fallbackT;
+  const hit = route.stops.find((st) => st.id === bound.id && (!bound.phase || st.phase === bound.phase));
+  return hit ? hit.t : fallbackT;
 }
 
 /**
@@ -33,6 +38,9 @@ export class App {
       route: null,
       progress: 0,
       playing: false,
+      speed: 1,
+      journeyOpen: false,
+      vacation: null, // null | { active, chapterIndex, elapsed, duration, loading, targetT }
       pause: null,
       clockText: null,
       mood: 'day',
@@ -54,6 +62,7 @@ export class App {
     this.followEngaged = false;
     this.triggered = new Set();
     this.liveCache = new Map();
+    this.vacationToken = 0;
 
     this.viewer = new Viewer({
       host: canvasHost,
@@ -85,20 +94,18 @@ export class App {
 
   // ── scène & route ─────────────────────────────────────────────────────
 
-  async #loadScene(sceneId, profileId, { immediate = false } = {}) {
+  async #loadScene(sceneId, profileId, { immediate = false, keepVacation = false } = {}) {
     const { store, viewer } = this;
     store.set({ busy: true });
-    // even wachten zodat de UI de laadstatus kan tonen voor het zware bouwwerk
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     if (viewer.world?.id !== sceneId) await viewer.setScene(sceneId);
-    this.#applyProfile(sceneId, profileId, immediate);
+    this.#applyProfile(sceneId, profileId, immediate, { keepVacation });
     store.set({ busy: false });
-    // satellietbeeld van dit massief ontbrak of de stijl wisselde tijdens het laden
     if (viewer.mapStyle !== store.get().mapStyle) await this.actions.setMapStyle(store.get().mapStyle);
     this.#refreshWeather();
   }
 
-  #applyProfile(sceneId, profileId, immediate) {
+  #applyProfile(sceneId, profileId, immediate, { keepVacation = false } = {}) {
     const route = this.viewer.setProfile(profileId);
     this.triggered.clear();
     this.followEngaged = false;
@@ -107,15 +114,97 @@ export class App {
       profileId: route.def.id,
       route,
       progress: 0,
-      playing: false,
+      playing: keepVacation ? this.store.get().playing : false,
       pause: null,
       clockText: null,
       mood: 'day',
       landmarkId: null,
       highlightRouteId: null,
+      ...(keepVacation ? {} : { vacation: null }),
     });
     this.viewer.setProgress(0);
-    this.viewer.overview(immediate);
+    if (!keepVacation) this.viewer.overview(immediate);
+    this.#syncFollow();
+    return route;
+  }
+
+  async #enterVacationChapter(chapterIndex) {
+    const token = ++this.vacationToken;
+    const ch = VACATION_CHAPTERS[chapterIndex];
+    if (!ch) {
+      this.store.set({ playing: false, pause: null, vacation: null });
+      return;
+    }
+
+    const s = this.store.get();
+    const speed = s.speed || 1;
+    const baseDur = ch.kind === 'focus' || ch.kind === 'overview' ? ch.duration / speed : 0;
+
+    this.store.set({
+      playing: true,
+      pause: null,
+      panel: null,
+      landmarkId: null,
+      highlightRouteId: null,
+      journeyOpen: true,
+      vacation: { active: true, chapterIndex, elapsed: 0, duration: baseDur, loading: true, targetT: 1 },
+    });
+
+    const cur = this.store.get();
+    if (cur.sceneId !== ch.sceneId || cur.profileId !== ch.profileId || !cur.route) {
+      await this.#loadScene(ch.sceneId, ch.profileId, { keepVacation: true });
+    }
+    if (token !== this.vacationToken) return;
+
+    const now = this.store.get();
+    const route = now.route;
+    this.triggered.clear();
+
+    if (ch.kind === 'focus') {
+      this.followEngaged = false;
+      this.#syncFollow();
+      this.viewer.setProgress(0);
+      this.store.set({
+        progress: 0,
+        mood: ch.startMood || 'day',
+        clockText: ch.date,
+        vacation: { active: true, chapterIndex, elapsed: 0, duration: ch.duration / (this.store.get().speed || 1), loading: false, targetT: 0 },
+      });
+      if (ch.landmarkId) this.viewer.startCinema(ch.landmarkId);
+      else this.viewer.overview();
+      return;
+    }
+
+    if (ch.kind === 'overview') {
+      this.followEngaged = false;
+      this.#syncFollow();
+      this.viewer.stopCinema();
+      this.store.set({
+        progress: 1,
+        mood: ch.startMood || 'day',
+        clockText: ch.date,
+        vacation: { active: true, chapterIndex, elapsed: 0, duration: ch.duration / (this.store.get().speed || 1), loading: false, targetT: 1 },
+      });
+      this.viewer.overview();
+      return;
+    }
+
+    // kind === 'route'
+    const fromT = ch.fromStop ? resolveChapterBound(route, ch.fromStop, ch.fromT ?? 0) : (ch.fromT ?? 0);
+    const toT = ch.toStop ? resolveChapterBound(route, ch.toStop, ch.toT ?? 1) : (ch.toT ?? 1);
+    for (const ev of route.events) {
+      // Events vóór of op het startpunt van een hoofdstuk zijn in het vorige hoofdstuk al afgehandeld.
+      if (ev.t <= fromT + 1e-4) this.triggered.add(ev.key);
+    }
+    this.viewer.stopCinema();
+    this.viewer.setProgress(fromT);
+    this.store.set({
+      progress: fromT,
+      mood: ch.startMood || moodAt(route.events, fromT),
+      clockText: ch.times?.[0] ? `${ch.date} · ${ch.times[0][1]}` : ch.date,
+      vacation: { active: true, chapterIndex, elapsed: 0, duration: 0, loading: false, targetT: toT },
+    });
+    this.followEngaged = true;
     this.#syncFollow();
   }
 
@@ -136,7 +225,6 @@ export class App {
     store.set({ weatherLoading: true });
     const state = await fetchLiveWeather(this.scene.stations);
     if (state.mode === 'live') this.liveCache.set(sceneId, { state, at: Date.now() });
-    // alleen toepassen als de gebruiker intussen niet van scène/scenario wisselde
     const now = store.get();
     if (now.sceneId === sceneId && now.weatherMode === 'live') store.set({ weather: state, weatherLoading: false });
   }
@@ -147,6 +235,20 @@ export class App {
     const { store } = this;
     const s = store.get();
     if (!s.playing || !s.route) return;
+    const vac = s.vacation;
+    if (vac?.loading) return;
+
+    // Focus/overzicht-hoofdstuk van de Hele Vakantie-tour (zonder routebeweging)
+    if (vac?.active && vac.duration > 0) {
+      const elapsed = vac.elapsed + dt;
+      if (elapsed >= vac.duration) {
+        if (vac.chapterIndex + 1 < VACATION_CHAPTERS.length) this.#enterVacationChapter(vac.chapterIndex + 1);
+        else store.set({ playing: false, vacation: { ...vac, elapsed: vac.duration } });
+      } else {
+        store.set({ vacation: { ...vac, elapsed } });
+      }
+      return;
+    }
 
     if (s.pause) {
       const elapsed = s.pause.elapsed + dt;
@@ -155,9 +257,13 @@ export class App {
       return;
     }
 
-    let next = Math.min(1, s.progress + dt * SPEED);
+    const curSample = s.route.profile.sampleAt(s.progress);
+    const maxT = vac?.active ? vac.targetT : 1;
+    let next = Math.min(maxT, s.progress + dt * stepSpeed(curSample, s.speed));
     const patch = {};
+
     for (const ev of eventsBetween(s.route.events, s.progress, next, this.triggered)) {
+      if (ev.t > maxT + 1e-4) break;
       this.triggered.add(ev.key);
       if (ev.type === 'mood') {
         patch.mood = ev.mood;
@@ -166,12 +272,25 @@ export class App {
       }
       next = ev.t;
       if (ev.mood) patch.mood = ev.mood;
-      patch.pause = { event: ev, elapsed: 0, duration: pauseSeconds(ev) };
-      if (ev.type === 'sleep') this.viewer.startCinema(ev.at);
+      patch.pause = { event: ev, elapsed: 0, duration: pauseSeconds(ev, s.speed) };
+      if (ev.type === 'sleep' || ev.type === 'info' || ev.type === 'summit') {
+        if (ev.at) this.viewer.startCinema(ev.at);
+      }
       break;
     }
+
     patch.progress = next;
-    if (next >= 1 && !patch.pause) patch.playing = false;
+    if (next >= maxT - 1e-5 && !patch.pause) {
+      if (vac?.active) {
+        if (vac.chapterIndex + 1 < VACATION_CHAPTERS.length) {
+          this.#enterVacationChapter(vac.chapterIndex + 1);
+          return;
+        }
+        patch.playing = false;
+      } else {
+        patch.playing = false;
+      }
+    }
     store.set(patch);
   }
 
@@ -199,8 +318,9 @@ export class App {
 
     const actions = {
       async selectRoute(sceneId, profileId) {
+        app.vacationToken++;
         const s = store.get();
-        store.set({ panel: null });
+        store.set({ panel: null, vacation: null });
         if (s.sceneId === sceneId && s.profileId === profileId && s.route) {
           viewer.overview();
           return;
@@ -213,6 +333,38 @@ export class App {
       },
       closePanel() {
         store.set({ panel: null });
+      },
+
+      toggleJourney() {
+        store.set((s) => ({ journeyOpen: !s.journeyOpen, panel: null }));
+      },
+      closeJourney() {
+        app.vacationToken++;
+        viewer.stopCinema();
+        store.set({ journeyOpen: false, vacation: null });
+      },
+
+      toggleSpeed() {
+        store.set((s) => {
+          const speed = s.speed === 1 ? 2 : 1;
+          if (!s.vacation?.active || s.vacation.duration <= 0) return { speed };
+          const ratio = s.vacation.elapsed / s.vacation.duration;
+          const ch = VACATION_CHAPTERS[s.vacation.chapterIndex];
+          const nextDur = ch ? ch.duration / speed : s.vacation.duration;
+          return { speed, vacation: { ...s.vacation, duration: nextDur, elapsed: ratio * nextDur } };
+        });
+      },
+
+      startVacation(startIndex = 0) {
+        app.#enterVacationChapter(startIndex);
+      },
+      jumpVacationChapter(index) {
+        app.#enterVacationChapter(index);
+      },
+      exitVacation() {
+        app.vacationToken++;
+        viewer.stopCinema();
+        store.set({ vacation: null, playing: false, pause: null });
       },
 
       setMood(mood) {
@@ -244,7 +396,7 @@ export class App {
         try {
           localStorage.setItem(STYLE_KEY, applied);
         } catch {
-          /* privémodus: stijl wordt niet onthouden */
+          /* privémodus */
         }
       },
       toggleMapStyle() {
@@ -293,15 +445,22 @@ export class App {
       play() {
         const s = store.get();
         if (!s.route) return;
+        if (s.vacation?.active) {
+          store.set({ playing: true, landmarkId: null, panel: null, journeyOpen: true });
+          const ch = VACATION_CHAPTERS[s.vacation.chapterIndex];
+          if (ch?.kind === 'focus' && ch.landmarkId) viewer.startCinema(ch.landmarkId);
+          else if (!s.pause) engageFollow();
+          return;
+        }
         if (s.progress >= 0.999) {
           seek(0);
         }
-        store.set({ playing: true, landmarkId: null });
-        engageFollow();
+        store.set({ playing: true, landmarkId: null, panel: null, journeyOpen: true });
+        if (!s.pause) engageFollow();
       },
       pause() {
         viewer.stopCinema();
-        store.set({ playing: false, pause: null });
+        store.set({ playing: false });
       },
       togglePlay() {
         if (store.get().playing) actions.pause();
@@ -309,6 +468,8 @@ export class App {
       },
 
       seek(t) {
+        app.vacationToken++;
+        if (store.get().vacation?.active) store.set({ vacation: null });
         seek(t);
         engageFollow();
       },
@@ -318,6 +479,7 @@ export class App {
         const s = store.get();
         const stops = s.route?.stops || [];
         if (!stops.length) return;
+        if (s.vacation?.active) store.set({ vacation: null });
         const eps = 0.0015;
         const target = dir > 0 ? stops.find((st) => st.t > s.progress + eps) : [...stops].reverse().find((st) => st.t < s.progress - eps);
         if (!target) return;
@@ -330,15 +492,32 @@ export class App {
       /** Heen ↔ terug: spring naar de start of naar de top. */
       togglePhase() {
         const s = store.get();
+        if (s.vacation?.active) store.set({ vacation: null });
         seek(s.progress >= 0.49 ? 0 : 0.502);
         engageFollow();
       },
 
-      /** Na een overnachting/top: verder wandelen (of opnieuw na de finish). */
+      /** Na een overnachting/top: verder wandelen (of volgende dag in Hele Vakantie). */
       resume({ auto = false } = {}) {
         const s = store.get();
+        const vac = s.vacation;
         const ev = s.pause?.event;
         viewer.stopCinema();
+
+        if (vac?.active) {
+          if (vac.chapterIndex + 1 < VACATION_CHAPTERS.length && ev && s.progress >= vac.targetT - 1e-4) {
+            app.#enterVacationChapter(vac.chapterIndex + 1);
+            return;
+          }
+          if (ev?.type === 'finish' && vac.chapterIndex + 1 >= VACATION_CHAPTERS.length) {
+            store.set({ pause: null, playing: false });
+            return;
+          }
+          store.set({ pause: null, playing: true });
+          engageFollow();
+          return;
+        }
+
         if (ev?.type === 'finish') {
           if (auto) {
             store.set({ pause: null, playing: false });
@@ -349,20 +528,21 @@ export class App {
           }
           return;
         }
-        store.set({ pause: null });
+        store.set({ pause: null, playing: true });
         engageFollow();
       },
-      /** Pauzekaart sluiten en stoppen met afspelen. */
+      /** Pauzestop handmatig afronden/verbergen. */
       hold() {
         viewer.stopCinema();
         store.set({ pause: null, playing: false });
       },
 
       async selectDay(dayId) {
+        app.vacationToken++;
         const day = TRIP_DAYS.find((d) => d.id === dayId);
         if (!day) return;
         const s = store.get();
-        store.set({ dayId, panel: null });
+        store.set({ dayId, panel: null, vacation: null });
         if (s.sceneId !== day.sceneId || s.profileId !== day.profileId) await app.#loadScene(day.sceneId, day.profileId);
         store.set({ mood: day.mood || 'day', highlightRouteId: day.routeId || null });
         if (day.landmarkId) {
@@ -375,9 +555,9 @@ export class App {
 
       escape() {
         const s = store.get();
-        if (s.pause) actions.hold();
-        else if (s.panel) actions.closePanel();
+        if (s.panel) actions.closePanel();
         else if (s.landmarkId) actions.closeLandmark();
+        else if (s.journeyOpen) actions.closeJourney();
       },
     };
     return actions;

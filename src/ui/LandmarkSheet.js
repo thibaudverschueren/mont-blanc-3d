@@ -100,6 +100,12 @@ export function mountLandmarkSheet(el, { store, actions }) {
           ${tab === 'overview'
             ? html`
                 <p class="lm-text">${lm.desc}</p>
+                ${lm.techniques?.length
+                  ? html`<h3 class="lm-label">Aangeleerde technieken &amp; uren</h3>
+                      <div class="tech-list">
+                        ${lm.techniques.map(([time, name, desc]) => html`<div class="tech-item"><b>${time}</b><div><strong>${name}</strong><span>${desc}</span></div></div>`)}
+                      </div>`
+                  : ''}
                 ${info.terrain ? html`<h3 class="lm-label">Terrein</h3><p class="lm-text">${info.terrain}</p>` : ''}
                 ${info.gear?.length ? html`<h3 class="lm-label">Uitrusting</h3><div class="gear">${info.gear.map((g) => html`<span class="chip">${g}</span>`)}</div>` : ''}
                 ${lm.safety ? html`<h3 class="lm-label">Veiligheid</h3><div class="callout callout--warn">${icon('shield')}<div>${lm.safety}</div></div>` : ''}

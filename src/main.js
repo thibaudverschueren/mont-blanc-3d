@@ -7,7 +7,7 @@ import { mountTopBar, mountFabs } from './ui/TopBar.js';
 import { mountPanels } from './ui/Panels.js';
 import { mountLandmarkSheet } from './ui/LandmarkSheet.js';
 import { mountDock } from './ui/Dock.js';
-import { mountPauseCard } from './ui/PauseCard.js';
+import { mountJourneyRail } from './ui/JourneyRail.js';
 import { mountStyleSwitch } from './ui/StyleSwitch.js';
 
 function webglAvailable() {
@@ -35,7 +35,7 @@ async function main() {
   mountPanels($('panel'), ctx);
   mountLandmarkSheet($('sheet'), ctx);
   mountDock($('dock'), ctx);
-  mountPauseCard($('pause'), ctx);
+  mountJourneyRail($('journey'), ctx);
   mountStyleSwitch($('style'), ctx);
 
   // Sfeer op <html> zodat CSS kan meekleuren; korte melding tijdens het wisselen van massief.
@@ -62,14 +62,15 @@ async function main() {
     }
   );
 
-  // Kadrering houdt rekening met bovenbalk, dock en (indien open) de pauzekaart.
+  // Kadrering houdt rekening met bovenbalk, dock en (op mobiel) een compacte tijdlijnbalk.
   app.viewer.getInsets = () => {
     const topbar = $('topbar').getBoundingClientRect();
     const dock = $('dock').getBoundingClientRect();
-    const pause = $('pause').firstElementChild?.getBoundingClientRect();
-    let bottom = dock.height ? window.innerHeight - dock.top + 8 : 150;
-    if (pause?.height) bottom = Math.max(bottom, window.innerHeight - pause.top + 8);
-    return { top: topbar.bottom + 8, bottom };
+    const journey = $('journey').firstElementChild?.getBoundingClientRect();
+    let top = topbar.bottom + 8;
+    if (window.innerWidth <= 760 && journey?.height) top = Math.max(top, journey.bottom + 8);
+    const bottom = dock.height ? window.innerHeight - dock.top + 8 : 150;
+    return { top, bottom };
   };
 
   try {

@@ -537,8 +537,28 @@
   color: #fff;
 }
 
-.follow-btn {
+.dock__right {
   grid-area: follow;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dock__right .btn--icon {
+  width: 38px;
+  height: 40px;
+}
+
+.speed-btn {
+  height: 40px;
+  min-width: 38px;
+  padding: 0 9px;
+  font-size: 12.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.follow-btn {
   height: 40px;
   font-size: 14px;
   padding: 0 14px;
@@ -823,108 +843,424 @@
   }
 }
 
-/* ── Pauzekaart ────────────────────────────────────────────────────────── */
-.pause {
-  padding: 16px 16px 14px;
-  animation: slide-up 0.25s ease-out;
-}
-
-.pause__head {
+/* ── Vakantie-promo & École-rooster in Panelen / Fiche ────────────────── */
+.vac-banner {
+  width: 100%;
   display: flex;
-  gap: 12px;
   align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
   margin-bottom: 10px;
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, #ff7e5f 0%, #ff6b4a 100%);
+  color: #fff;
+  text-align: left;
+  box-shadow: 0 4px 14px rgba(255, 107, 74, 0.28);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.pause__icon {
+.vac-banner:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(255, 107, 74, 0.36);
+}
+
+.vac-banner.is-on {
+  box-shadow: 0 0 0 3px rgba(255, 107, 74, 0.35), 0 6px 18px rgba(255, 107, 74, 0.32);
+}
+
+.vac-banner__icon {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  background: var(--warn-soft);
-  color: #d68a00;
-  font-size: 24px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
   flex: none;
+  font-size: 15px;
 }
 
-.pause--summit .pause__icon {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.pause--finish .pause__icon {
-  background: var(--good-soft);
-  color: var(--good);
-}
-
-.pause__badge {
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
-.pause__title {
-  font-size: 19px;
-  font-weight: 900;
-  line-height: 1.2;
-}
-
-.pause__times {
+.vac-banner__text {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
+  flex-direction: column;
+  line-height: 1.25;
 }
 
-.pause__time {
-  flex: 1;
-  min-width: 110px;
-  padding: 8px 12px;
-  border-radius: var(--r-md);
-  background: var(--paper-2);
-}
-
-.pause__time span {
-  display: block;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
-.pause__time b {
-  font-size: 18px;
+.vac-banner__text b {
+  font-size: 14.5px;
   font-weight: 900;
+}
+
+.vac-banner__text small {
+  font-size: 11.8px;
+  opacity: 0.92;
+  font-weight: 700;
+}
+
+.day__sched {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--paper);
+}
+
+.day__sched-row {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.day__sched-row b {
+  color: var(--accent-ink);
   font-variant-numeric: tabular-nums;
 }
 
-.pause__note {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.45;
-  margin-bottom: 12px;
+.tech-list {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
-.pause__bar {
-  height: 5px;
-  border-radius: 99px;
+.tech-item {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
   background: var(--paper-2);
-  overflow: hidden;
-  margin-bottom: 12px;
+  font-size: 12.5px;
+  line-height: 1.35;
 }
 
-.pause__bar > div {
+.tech-item b {
+  color: var(--accent-ink);
+  font-size: 11.8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tech-item strong {
+  display: block;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.tech-item span {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* ── Zijbalk-tijdlijn (JourneyRail) ────────────────────────────────────── */
+.journey {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: pop-in 0.18s ease-out;
+}
+
+.journey__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 12px 9px 14px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.journey__head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.journey__kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.journey__title {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.journey__speed {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.journey__expand {
+  display: none;
+  width: 30px;
+  height: 30px;
+}
+
+.journey__close {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+}
+
+.journey__ticker {
+  display: none;
+}
+
+.journey__bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--paper-3);
+  overflow: hidden;
+  margin-top: 7px;
+}
+
+.journey__bar > div {
   height: 100%;
   background: var(--accent);
   border-radius: 99px;
 }
 
-.pause__actions {
+.journey__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px 10px;
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 5px;
 }
 
-.pause__actions .btn {
+.j-prep__btn {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--terug-soft);
+  color: #0e5880;
+  margin-bottom: 4px;
+  transition: transform 0.12s ease;
+}
+
+.j-prep__btn:hover {
+  transform: translateY(-1px);
+}
+
+.j-prep__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.j-prep__top b {
   flex: 1;
-  height: 42px;
+}
+
+.j-prep__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.j-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 9px;
+  align-items: start;
+  text-align: left;
+  padding: 8px 9px;
+  border-radius: var(--r-md);
+  border: 2px solid transparent;
+  background: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.j-item:hover {
+  background: var(--paper-2);
+}
+
+.j-item.is-done {
+  opacity: 0.66;
+}
+
+.j-item.is-active {
+  background: var(--paper);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-1);
+}
+
+.j-dot {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--paper-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 900;
+  margin-top: 1px;
+}
+
+.j-item.is-done .j-dot {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.j-item.is-active .j-dot {
+  background: var(--accent);
+  color: #fff;
+}
+
+.j-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.j-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.j-badge {
+  font-weight: 800;
+  color: var(--ink-2);
+}
+
+.j-item.is-active .j-badge {
+  color: var(--accent-ink);
+}
+
+.j-elev {
+  font-variant-numeric: tabular-nums;
+}
+
+.j-chip {
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--paper-2);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.j-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.j-times-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.j-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.j-item.is-active .j-time {
+  background: var(--accent-soft);
+}
+
+.j-time span {
+  color: var(--ink-2);
+  font-size: 10.8px;
+}
+
+.j-time b {
+  color: var(--ink);
+  font-weight: 900;
+}
+
+.j-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.j-note {
+  font-size: 12.2px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-2);
+  margin-top: 3px;
+}
+
+.j-techs {
+  display: grid;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--paper-2);
+  font-size: 11.2px;
+}
+
+.j-tech-row {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 5px;
+}
+
+.j-tech-row b {
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.j-sleep {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.2px;
+  color: var(--ink-3);
+}
+
+.journey__foot {
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.journey__foot .btn {
+  flex: 1;
+  height: 36px;
+  font-size: 13px;
 }
 
 /* ── Laadscherm ────────────────────────────────────────────────────────── */
@@ -1055,6 +1391,87 @@
     width: 38px;
     height: 38px;
     padding: 0;
+  }
+
+  .dock__right .btn--icon {
+    width: 34px;
+    height: 38px;
+  }
+
+  .speed-btn {
+    height: 38px;
+    min-width: 34px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+
+  /* Mobiel: compacte niet-blokkerende bovenstrook; open lijst pas na uitklappen */
+  .journey {
+    border-radius: var(--r-md);
+  }
+
+  .journey__head {
+    padding: 8px 10px 7px 12px;
+  }
+
+  .journey__title {
+    font-size: 14.5px;
+  }
+
+  .journey__expand {
+    display: inline-grid;
+    transition: transform 0.16s ease;
+  }
+
+  .journey.is-expanded .journey__expand {
+    transform: rotate(180deg);
+  }
+
+  .journey__ticker {
+    display: block;
+    padding: 8px 12px 9px;
+  }
+
+  .journey__ticker-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+
+  .journey__times {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 5px;
+  }
+
+  .journey__note {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--ink-2);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .journey__list {
+    display: none;
+    max-height: 42vh;
+    border-top: 1px solid var(--line);
+  }
+
+  .journey.is-expanded .journey__list {
+    display: flex;
+  }
+
+  .journey__foot {
+    padding: 6px 10px 8px;
   }
 }
 

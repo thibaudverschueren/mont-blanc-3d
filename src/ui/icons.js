@@ -54,6 +54,8 @@ const P = {
   train: '<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14"/><path d="m8 20-1.5 2"/><path d="m16 20 1.5 2"/><path d="M8.5 13h.01"/><path d="M15.5 13h.01"/><path d="M8 16.5 7 20h10l-1-3.5"/>',
   gondola: '<path d="M2 4.5 22 2"/><path d="M12 3.3V8"/><rect x="6" y="8" width="12" height="11" rx="2.5"/><path d="M6 13h12"/>',
   sliders: '<path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h4"/><path d="M12 12h8"/><circle cx="10" cy="12" r="2"/><path d="M4 18h12"/><path d="M20 18h0"/><circle cx="18" cy="18" r="2"/>',
+  list: '<path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   lungs: '<path d="M12 4v7"/><path d="M12 11c-1.5 1-3 1-3 1"/><path d="M12 11c1.5 1 3 1 3 1"/><path d="M8.5 7.5C5 8 3 13 3 17c0 2 1.5 3 3 3s3-1 3-3V9.5"/><path d="M15.5 7.5C19 8 21 13 21 17c0 2-1.5 3-3 3s-3-1-3-3V9.5"/>',
 };
