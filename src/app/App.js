@@ -24,6 +24,25 @@ function resolveChapterBound(route, bound, fallbackT) {
   return hit ? hit.t : fallbackT;
 }
 
+function findVacationChapterFor(sceneId, profileId, route, t, fallbackIndex = 0) {
+  const candidates = [];
+  for (let i = 0; i < VACATION_CHAPTERS.length; i++) {
+    const ch = VACATION_CHAPTERS[i];
+    if (ch.kind !== 'route' || ch.sceneId !== sceneId || ch.profileId !== profileId) continue;
+    const fromT = ch.fromStop ? resolveChapterBound(route, ch.fromStop, ch.fromT ?? 0) : (ch.fromT ?? 0);
+    const toT = ch.toStop ? resolveChapterBound(route, ch.toStop, ch.toT ?? 1) : (ch.toT ?? 1);
+    candidates.push({ chapterIndex: i, fromT, toT });
+  }
+  if (!candidates.length) return { chapterIndex: fallbackIndex, fromT: 0, toT: 1 };
+  const exact = candidates.find((c) => t >= c.fromT - 1e-4 && t <= c.toT + 1e-4);
+  if (exact) return exact;
+  return candidates.reduce((best, c) => {
+    const distC = t < c.fromT ? c.fromT - t : t > c.toT ? t - c.toT : 0;
+    const distB = t < best.fromT ? best.fromT - t : t > best.toT ? t - best.toT : 0;
+    return distC < distB ? c : best;
+  });
+}
+
 /**
  * Centrale app: één store met alle toestand, acties die de UI aanroept en
  * watchers die de 3D-viewer bijsturen. UI-modules lezen alleen uit de store.
@@ -339,19 +358,25 @@ export class App {
         store.set((s) => ({ journeyOpen: !s.journeyOpen, panel: null }));
       },
       closeJourney() {
-        app.vacationToken++;
-        viewer.stopCinema();
-        store.set({ journeyOpen: false, vacation: null });
+        store.set({ journeyOpen: false });
       },
 
       setSpeed(val) {
         const speed = [1, 2, 3].includes(Number(val)) ? Number(val) : 1;
         store.set((s) => {
-          if (!s.vacation?.active || s.vacation.duration <= 0) return { speed };
-          const ratio = s.vacation.elapsed / s.vacation.duration;
-          const ch = VACATION_CHAPTERS[s.vacation.chapterIndex];
-          const nextDur = ch ? ch.duration / speed : s.vacation.duration;
-          return { speed, vacation: { ...s.vacation, duration: nextDur, elapsed: ratio * nextDur } };
+          const patch = { speed };
+          if (s.pause?.event) {
+            const nextPauseDur = pauseSeconds(s.pause.event, speed);
+            const ratio = s.pause.duration > 0 ? s.pause.elapsed / s.pause.duration : 0;
+            patch.pause = { ...s.pause, duration: nextPauseDur, elapsed: ratio * nextPauseDur };
+          }
+          if (s.vacation?.active && s.vacation.duration > 0) {
+            const ratio = s.vacation.elapsed / s.vacation.duration;
+            const ch = VACATION_CHAPTERS[s.vacation.chapterIndex];
+            const nextDur = ch ? ch.duration / speed : s.vacation.duration;
+            patch.vacation = { ...s.vacation, duration: nextDur, elapsed: ratio * nextDur };
+          }
+          return patch;
         });
       },
       toggleSpeed() {
@@ -473,18 +498,57 @@ export class App {
       },
 
       seek(t) {
-        app.vacationToken++;
-        if (store.get().vacation?.active) store.set({ vacation: null });
-        seek(t);
+        const s = store.get();
+        const progress = Math.max(0, Math.min(1, t));
+        seek(progress);
+        if (s.vacation?.active && s.route) {
+          const match = findVacationChapterFor(s.sceneId, s.profileId, s.route, progress, s.vacation.chapterIndex);
+          store.set({
+            vacation: {
+              ...s.vacation,
+              chapterIndex: match.chapterIndex,
+              elapsed: 0,
+              duration: 0,
+              loading: false,
+              targetT: match.toT,
+            },
+          });
+        }
         engageFollow();
       },
 
-      /** Naar de vorige/volgende stop op de route. */
+      /** Naar de vorige/volgende stop op de route (behoudt actieve vakantiemodus). */
       step(dir) {
         const s = store.get();
+        const vac = s.vacation;
         const stops = s.route?.stops || [];
+        if (vac?.active) {
+          const ch = VACATION_CHAPTERS[vac.chapterIndex];
+          const nextChapterIdx = vac.chapterIndex + dir;
+          if (!ch || ch.kind !== 'route') {
+            if (nextChapterIdx >= 0 && nextChapterIdx < VACATION_CHAPTERS.length) app.#enterVacationChapter(nextChapterIdx);
+            return;
+          }
+          const wasPlaying = s.playing;
+          const fromT = ch.fromStop ? resolveChapterBound(s.route, ch.fromStop, ch.fromT ?? 0) : (ch.fromT ?? 0);
+          const toT = ch.toStop ? resolveChapterBound(s.route, ch.toStop, ch.toT ?? 1) : (ch.toT ?? 1);
+          const eps = 0.0015;
+          const inChapter = stops.filter((st) => st.t >= fromT - 1e-4 && st.t <= toT + 1e-4);
+          const target =
+            dir > 0
+              ? inChapter.find((st) => st.t > s.progress + eps)
+              : [...inChapter].reverse().find((st) => st.t < s.progress - eps);
+          if (!target || (dir > 0 && target.t >= toT - 1e-4 && nextChapterIdx < VACATION_CHAPTERS.length)) {
+            if (nextChapterIdx >= 0 && nextChapterIdx < VACATION_CHAPTERS.length) app.#enterVacationChapter(nextChapterIdx);
+            return;
+          }
+          seek(target.t);
+          store.set({ playing: wasPlaying });
+          if (s.follow) engageFollow();
+          else viewer.focusLandmark(target.id, 0.95);
+          return;
+        }
         if (!stops.length) return;
-        if (s.vacation?.active) store.set({ vacation: null });
         const eps = 0.0015;
         const target = dir > 0 ? stops.find((st) => st.t > s.progress + eps) : [...stops].reverse().find((st) => st.t < s.progress - eps);
         if (!target) return;
@@ -497,8 +561,12 @@ export class App {
       /** Heen ↔ terug: spring naar de start of naar de top. */
       togglePhase() {
         const s = store.get();
-        if (s.vacation?.active) store.set({ vacation: null });
-        seek(s.progress >= 0.49 ? 0 : 0.502);
+        const targetT = s.progress >= 0.49 ? 0 : 0.502;
+        if (s.vacation?.active) {
+          actions.seek(targetT);
+          return;
+        }
+        seek(targetT);
         engageFollow();
       },
 
