@@ -73,7 +73,7 @@ export class Viewer {
   async loadData() {
     const [dem, routes] = await Promise.all([
       fetch('./data/dem-pack.json').then((r) => r.json()),
-      fetch('./data/real-routes.json')
+      fetch('./data/real-routes.json?v=2')
         .then((r) => (r.ok ? r.json() : {}))
         .catch(() => ({})),
     ]);
