@@ -469,6 +469,13 @@
   body:has(.sheet.card) .journey-host {
     display: none;
   }
+
+  body:has(.journey.is-expanded) .style-host,
+  body:has(.journey.is-expanded) .fabs {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease;
+  }
 }
 
 @media (max-width: 430px) {
