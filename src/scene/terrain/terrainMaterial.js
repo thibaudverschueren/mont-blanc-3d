@@ -203,21 +203,29 @@ export function createTerrainMaterial(styleTexture) {
           col = mix(col, uCContour, clamp(c100 * 0.22 + c500 * 0.45, 0.0, 0.55));
         }
 
-        // 9. hoogte-weerzones + 0°C vriesgrens-lijn op de kaart
+        // 9. hoogte-weerzones + gloeiende 0°C vriesgrens-lijn op de kaart
+        vec3 zoneEmissive = vec3(0.0);
         if (uZonesOn > 0.5) {
           float zIdx = e < 1800.0 ? 0.0 : (e < 2800.0 ? 1.0 : (e < 3900.0 ? 2.0 : 3.0));
-          vec3 zCol = zIdx < 0.5 ? vec3(0.13, 0.63, 0.42)
-            : (zIdx < 1.5 ? vec3(0.12, 0.61, 0.84)
-            : (zIdx < 2.5 ? vec3(0.96, 0.65, 0.14) : vec3(1.0, 0.42, 0.29)));
+          vec3 zCol = zIdx < 0.5 ? vec3(0.03, 0.42, 0.18)
+            : (zIdx < 1.5 ? vec3(0.02, 0.36, 0.72)
+            : (zIdx < 2.5 ? vec3(0.88, 0.38, 0.02) : vec3(0.95, 0.15, 0.08)));
           float isSel = (uActiveZone < -0.5 || abs(zIdx - uActiveZone) < 0.5) ? 1.0 : 0.0;
-          float tintAmt = uActiveZone < -0.5 ? 0.13 : (isSel > 0.5 ? 0.26 : 0.04);
+          float tintAmt = uActiveZone < -0.5 ? 0.32 : (isSel > 0.5 ? 0.52 : 0.14);
           col = mix(col, zCol, tintAmt);
-          float b1 = inkLine(e, 1800.0, 1.4);
-          float b2 = inkLine(e, 2800.0, 1.4);
-          float b3 = inkLine(e, 3900.0, 1.4);
-          col = mix(col, vec3(1.0), clamp((b1 + b2 + b3) * 0.55, 0.0, 0.6));
-          float freezeLine = inkLine(e, uFreezingElev, 2.2);
-          col = mix(col, vec3(0.22, 0.78, 1.0), freezeLine * 0.88);
+          zoneEmissive += zCol * (uActiveZone < -0.5 ? 0.14 : (isSel > 0.5 ? 0.24 : 0.04));
+
+          float b1 = inkLine(e, 1800.0, 2.4);
+          float b2 = inkLine(e, 2800.0, 2.4);
+          float b3 = inkLine(e, 3900.0, 2.4);
+          float bLine = clamp(b1 + b2 + b3, 0.0, 1.0);
+          col = mix(col, vec3(1.0), bLine * 0.85);
+          zoneEmissive += vec3(0.45) * bLine;
+
+          float freezeCore = inkLine(e, uFreezingElev, 3.6);
+          float freezeHalo = 1.0 - smoothstep(18.0, 68.0, abs(e - uFreezingElev));
+          col = mix(col, vec3(0.04, 0.85, 1.0), clamp(freezeCore + freezeHalo * 0.35, 0.0, 1.0));
+          zoneEmissive += vec3(0.08, 0.82, 1.0) * (freezeCore * 1.15 + freezeHalo * 0.25);
         }
 
         diffuseColor.rgb *= col;`
@@ -227,7 +235,8 @@ export function createTerrainMaterial(styleTexture) {
         /* glsl */ `#include <emissivemap_fragment>
         // maanlicht laat sneeuw zacht oplichten; alpengloed kleurt de hoge toppen roze
         totalEmissiveRadiance += vec3(0.045, 0.06, 0.11) * snowAmt * uNight;
-        totalEmissiveRadiance += uCGlow * uAlpenglow * snowAmt * smoothstep(2700.0, 4300.0, e) * 0.16;`
+        totalEmissiveRadiance += uCGlow * uAlpenglow * snowAmt * smoothstep(2700.0, 4300.0, e) * 0.16;
+        totalEmissiveRadiance += zoneEmissive;`
       );
   };
 

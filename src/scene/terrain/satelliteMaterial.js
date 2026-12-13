@@ -176,21 +176,29 @@ export function createSatelliteMaterial({ satTexture, detailTexture, villages = 
           col = mix(col, lineCol, clamp(c100 * 0.3 + c500 * 0.55, 0.0, 0.65));
         }
 
-        // ── hoogte-weerzones + 0°C vriesgrens-lijn op de satellietkaart ──
+        // ── hoogte-weerzones + gloeiende 0°C vriesgrens-lijn op de satellietkaart ──
+        vec3 zoneEmissiveS = vec3(0.0);
         if (uZonesOn > 0.5) {
           float zIdx = e < 1800.0 ? 0.0 : (e < 2800.0 ? 1.0 : (e < 3900.0 ? 2.0 : 3.0));
-          vec3 zCol = zIdx < 0.5 ? vec3(0.08, 0.45, 0.26)
-            : (zIdx < 1.5 ? vec3(0.06, 0.40, 0.68)
-            : (zIdx < 2.5 ? vec3(0.85, 0.45, 0.06) : vec3(0.92, 0.24, 0.16)));
+          vec3 zCol = zIdx < 0.5 ? vec3(0.03, 0.42, 0.18)
+            : (zIdx < 1.5 ? vec3(0.02, 0.36, 0.72)
+            : (zIdx < 2.5 ? vec3(0.88, 0.38, 0.02) : vec3(0.95, 0.15, 0.08)));
           float isSel = (uActiveZone < -0.5 || abs(zIdx - uActiveZone) < 0.5) ? 1.0 : 0.0;
-          float tintAmt = uActiveZone < -0.5 ? 0.16 : (isSel > 0.5 ? 0.30 : 0.04);
+          float tintAmt = uActiveZone < -0.5 ? 0.30 : (isSel > 0.5 ? 0.48 : 0.12);
           col = mix(col, zCol, tintAmt);
-          float b1 = inkLineS(e, 1800.0, 1.4);
-          float b2 = inkLineS(e, 2800.0, 1.4);
-          float b3 = inkLineS(e, 3900.0, 1.4);
-          col = mix(col, vec3(0.95), clamp((b1 + b2 + b3) * 0.55, 0.0, 0.6));
-          float freezeLine = inkLineS(e, uFreezingElev, 2.2);
-          col = mix(col, vec3(0.14, 0.72, 1.0), freezeLine * 0.9);
+          zoneEmissiveS += zCol * (uActiveZone < -0.5 ? 0.12 : (isSel > 0.5 ? 0.22 : 0.03));
+
+          float b1 = inkLineS(e, 1800.0, 2.4);
+          float b2 = inkLineS(e, 2800.0, 2.4);
+          float b3 = inkLineS(e, 3900.0, 2.4);
+          float bLine = clamp(b1 + b2 + b3, 0.0, 1.0);
+          col = mix(col, vec3(1.0), bLine * 0.85);
+          zoneEmissiveS += vec3(0.45) * bLine;
+
+          float freezeCore = inkLineS(e, uFreezingElev, 3.6);
+          float freezeHalo = 1.0 - smoothstep(18.0, 68.0, abs(e - uFreezingElev));
+          col = mix(col, vec3(0.04, 0.85, 1.0), clamp(freezeCore + freezeHalo * 0.35, 0.0, 1.0));
+          zoneEmissiveS += vec3(0.08, 0.82, 1.0) * (freezeCore * 1.15 + freezeHalo * 0.25);
         }
 
         diffuseColor.rgb *= col;`
@@ -211,6 +219,7 @@ export function createSatelliteMaterial({ satTexture, detailTexture, villages = 
         // maanlicht op sneeuw en alpengloed op de hoge toppen
         totalEmissiveRadiance += vec3(0.035, 0.05, 0.09) * snowSurf * uNight;
         totalEmissiveRadiance += vec3(1.0, 0.58, 0.5) * uAlpenglow * snowSurf * smoothstep(2600.0, 4300.0, e) * 0.14;
+        totalEmissiveRadiance += zoneEmissiveS;
         // 's nachts: warme lichtjes in de dorpen (daken en straten in de foto)
         if (uNight > 0.02) {
           float town = 0.0;

@@ -104,7 +104,7 @@ const PRESETS = {
     cloudMid: 95,
     precipitation: 8.5,
     snowfall: 1.6,
-    visibilityM: 3200,
+    visibilityM: 4800,
     points: [
       p(1035, 14.5, 13.0, 20, 42, 225, 0),
       p(2372, 5.4, 1.5, 30, 56, 230, 5),

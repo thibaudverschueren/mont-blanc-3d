@@ -93,8 +93,8 @@
 }
 
 .wx-modes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 16px;
@@ -103,18 +103,23 @@
 }
 
 .wx-mode-btn {
-  flex: 1 1 auto;
+  grid-column: span 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   height: 31px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: 999px;
   color: var(--ink-2);
   font-weight: 800;
   font-size: 12.5px;
   white-space: nowrap;
   transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.wx-mode-btn:nth-child(4),
+.wx-mode-btn:nth-child(5) {
+  grid-column: span 3;
 }
 
 .wx-mode-btn:hover {
