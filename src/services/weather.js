@@ -1,7 +1,7 @@
 /**
- * Bergweer via Open-Meteo (gratis, geen sleutel) + vaste scenario's (Juli 2027, sneeuwstorm,
- * whiteout). Een weerstaat is een hoogteprofiel: punten (hoogte → temp, wind, sneeuw) plus
- * algemene waarden zoals bewolking en zicht. Alles daartussen wordt lineair geïnterpoleerd.
+ * Bergweer via Open-Meteo (gratis, geen sleutel) met 48-uurs 3-uursverwachting over alle
+ * hoogtestations + vaste illustratiescenario's (Juli 2027, Onweer, Sneeuwstorm, Whiteout)
+ * en 4 duidelijke hoogtezones (Dal, Middelgebergte, Hooggebergte, Topzone).
  */
 
 const LABELS = {
@@ -32,10 +32,11 @@ const LABELS = {
   86: 'Zware sneeuwbuien',
   95: 'Onweer',
   96: 'Onweer met hagel',
-  99: 'Onweer met hagel',
+  99: 'Zwaar onweer',
 };
 
 const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
+const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
 
 export const weatherLabel = (code) => LABELS[code] || 'Bergweer';
 
@@ -56,10 +57,19 @@ export function compass(deg) {
 }
 
 export const WEATHER_MODES = [
-  { id: 'live', label: 'Nu (live)' },
+  { id: 'live', label: 'Nu & +48u' },
   { id: 'july', label: 'Juli 2027' },
+  { id: 'thunder', label: 'Onweer' },
   { id: 'storm', label: 'Sneeuwstorm' },
   { id: 'whiteout', label: 'Whiteout' },
+];
+
+/** Vier alpiene weerzones op hoogte (zichtbaar als kaartlaag en aanklikbaar). */
+export const WEATHER_ZONES = [
+  { id: 'dal', index: 0, name: 'Dalzone', range: '< 1.800 m', minElev: 0, maxElev: 1800, refElev: 1200, color: '#22a06b' },
+  { id: 'mid', index: 1, name: 'Middelgebergte', range: '1.800 – 2.800 m', minElev: 1800, maxElev: 2800, refElev: 2350, color: '#1e9bd7' },
+  { id: 'high', index: 2, name: 'Hooggebergte', range: '2.800 – 3.900 m', minElev: 2800, maxElev: 3900, refElev: 3400, color: '#f5a524' },
+  { id: 'summit', index: 3, name: 'Topzone', range: '> 3.900 m', minElev: 3900, maxElev: 5500, refElev: 4500, color: '#ff6b4a' },
 ];
 
 const p = (elev, temp, apparent, wind, gusts, dir, snowCm) => ({ elev, temp, apparent, wind, gusts, dir, snowCm });
@@ -67,12 +77,13 @@ const p = (elev, temp, apparent, wind, gusts, dir, snowCm) => ({ elev, temp, app
 const PRESETS = {
   july: {
     label: 'Juli 2027 · helder',
-    source: 'Zomerreferentie 17–25 jul',
+    source: 'Illustratie · Zomerreferentie 17–25 jul',
     freezingLevel: 3450,
     weatherCode: 1,
     cloudCover: 14,
     cloudLow: 5,
     cloudMid: 10,
+    precipitation: 0,
     snowfall: 0,
     visibilityM: 28000,
     points: [
@@ -83,14 +94,34 @@ const PRESETS = {
       p(4806, -10.4, -17.8, 22, 42, 265, 240),
     ],
   },
+  thunder: {
+    label: 'Zomeronweer',
+    source: 'Illustratie · Middagonweer in de Alpen',
+    freezingLevel: 3250,
+    weatherCode: 95,
+    cloudCover: 92,
+    cloudLow: 65,
+    cloudMid: 95,
+    precipitation: 8.5,
+    snowfall: 1.6,
+    visibilityM: 3200,
+    points: [
+      p(1035, 14.5, 13.0, 20, 42, 225, 0),
+      p(2372, 5.4, 1.5, 30, 56, 230, 5),
+      p(3167, 0.4, -5.8, 38, 66, 235, 55),
+      p(3835, -4.0, -12.6, 46, 76, 240, 175),
+      p(4806, -9.8, -21.2, 54, 88, 245, 285),
+    ],
+  },
   storm: {
     label: 'Sneeuwstorm',
-    source: 'Simulatie',
+    source: 'Illustratie · Zware sneeuwval & stormwind',
     freezingLevel: 1550,
     weatherCode: 75,
     cloudCover: 94,
     cloudLow: 70,
     cloudMid: 92,
+    precipitation: 4.5,
     snowfall: 3.8,
     visibilityM: 1600,
     points: [
@@ -103,12 +134,13 @@ const PRESETS = {
   },
   whiteout: {
     label: 'Whiteout / mist',
-    source: 'Simulatie',
+    source: 'Illustratie · Dichte wolkenlaag & nul zicht',
     freezingLevel: 2950,
     weatherCode: 45,
     cloudCover: 98,
-    cloudLow: 55,
+    cloudLow: 78,
     cloudMid: 96,
+    precipitation: 1.2,
     snowfall: 0.9,
     visibilityM: 650,
     points: [
@@ -120,13 +152,14 @@ const PRESETS = {
     ],
   },
   offline: {
-    label: 'Typisch winterweer',
+    label: 'Typisch bergweer',
     source: 'Offline · geen live data',
     freezingLevel: 1950,
     weatherCode: 1,
     cloudCover: 12,
     cloudLow: 5,
     cloudMid: 10,
+    precipitation: 0,
     snowfall: 0,
     visibilityM: 25000,
     points: [
@@ -168,16 +201,51 @@ export function presetWeather(mode, stations) {
 
 const num = (v, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
-/** Haalt actuele data op voor alle weerstations van een scène (één request). */
-export async function fetchLiveWeather(stations) {
+const DOW_NL = ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'];
+
+function formatSlotLabel(isoTime, offsetHours) {
+  if (offsetHours === 0) return 'Nu';
+  const [datePart, timePart] = String(isoTime || '').split('T');
+  const hhmm = (timePart || '00:00').slice(0, 5);
+  if (!datePart) return `+${offsetHours}u`;
+  const [y, m, d] = datePart.split('-').map(Number);
+  const dow = DOW_NL[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] || '';
+  return `${dow} ${hhmm}`;
+}
+
+function parisNowIsoHour() {
+  try {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Europe/Paris',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        hour12: false,
+      })
+        .formatToParts(new Date())
+        .map((x) => [x.type, x.value])
+    );
+    const h = parts.hour === '24' ? '00' : parts.hour;
+    return `${parts.year}-${parts.month}-${parts.day}T${h}`;
+  } catch {
+    return new Date().toISOString().slice(0, 13);
+  }
+}
+
+/**
+ * Haalt actuele data én een 48-uurs 3-uursverwachting op voor alle weerstations van een scène
+ * (één Open-Meteo request, zonder sleutel).
+ */
+export async function fetchLiveForecast(stations) {
   const params = new URLSearchParams({
     latitude: stations.map((s) => s.lat).join(','),
     longitude: stations.map((s) => s.lon).join(','),
     elevation: stations.map((s) => s.elev).join(','),
-    current:
-      'temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m,snow_depth,snowfall,precipitation,cloud_cover,weather_code,is_day',
-    hourly: 'freezing_level_height,visibility,cloud_cover_low,cloud_cover_mid',
-    forecast_days: '1',
+    hourly:
+      'temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m,snow_depth,snowfall,precipitation,cloud_cover,cloud_cover_low,cloud_cover_mid,weather_code,freezing_level_height,visibility,is_day',
+    forecast_days: '3',
     timezone: 'Europe/Paris',
   });
 
@@ -187,47 +255,86 @@ export async function fetchLiveWeather(stations) {
     const json = await resp.json();
     const list = Array.isArray(json) ? json : [json];
 
-    const points = list.map((entry, i) => {
-      const c = entry.current || {};
-      return {
-        name: stations[i].name,
-        elev: stations[i].elev,
-        temp: num(c.temperature_2m),
-        apparent: num(c.apparent_temperature),
-        wind: Math.round(num(c.wind_speed_10m)),
-        gusts: Math.round(num(c.wind_gusts_10m)),
-        dir: Math.round(num(c.wind_direction_10m)),
-        snowCm: Math.round(num(c.snow_depth) * 100),
-      };
-    });
-
     const topIdx = stations.reduce((best, s, i) => (s.elev > stations[best].elev ? i : best), 0);
-    const summit = list[topIdx] || {};
-    const cur = summit.current || {};
-    const hourly = summit.hourly || {};
-    const hourKey = String(cur.time || '').slice(0, 13);
-    let hourIdx = Array.isArray(hourly.time) ? hourly.time.findIndex((t) => t.startsWith(hourKey)) : -1;
-    if (hourIdx < 0) hourIdx = new Date().getHours();
-    const pick = (arr, fallback) => (Array.isArray(arr) && arr.length ? num(arr[Math.min(hourIdx, arr.length - 1)], fallback) : fallback);
+    const topHourly = list[topIdx]?.hourly || {};
+    const times = Array.isArray(topHourly.time) ? topHourly.time : [];
+    const nowKey = parisNowIsoHour();
+    let startIdx = times.findIndex((t) => String(t).startsWith(nowKey));
+    if (startIdx < 0) startIdx = Math.min(new Date().getHours(), Math.max(0, times.length - 1));
 
-    return finalize('live', {
-      label: 'Nu · live',
-      source: `Open-Meteo · ${new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}`,
-      freezingLevel: Math.round(pick(hourly.freezing_level_height, 2200)),
-      weatherCode: num(cur.weather_code),
-      cloudCover: Math.round(num(cur.cloud_cover)),
-      cloudLow: Math.round(pick(hourly.cloud_cover_low, num(cur.cloud_cover))),
-      cloudMid: Math.round(pick(hourly.cloud_cover_mid, num(cur.cloud_cover))),
-      snowfall: Number(num(cur.snowfall).toFixed(1)),
-      visibilityM: Math.round(pick(hourly.visibility, 24000)),
-      summitWind: Math.round(num(cur.wind_speed_10m)),
-      summitWindDir: Math.round(num(cur.wind_direction_10m)),
-      points,
-    });
+    const fetchedAt = Date.now();
+    const fetchedTimeStr = new Date(fetchedAt).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+    const pick = (arr, idx, fallback = 0) =>
+      Array.isArray(arr) && arr.length ? num(arr[Math.min(idx, arr.length - 1)], fallback) : fallback;
+
+    const slots = [];
+    for (let offset = 0; offset <= 48; offset += 3) {
+      const hIdx = startIdx + offset;
+      if (hIdx >= times.length) break;
+      const isoTime = times[hIdx];
+      const slotLabel = formatSlotLabel(isoTime, offset);
+
+      const points = list.map((entry, i) => {
+        const h = entry.hourly || {};
+        return {
+          name: stations[i].name,
+          elev: stations[i].elev,
+          temp: pick(h.temperature_2m, hIdx),
+          apparent: pick(h.apparent_temperature, hIdx),
+          wind: Math.round(pick(h.wind_speed_10m, hIdx)),
+          gusts: Math.round(pick(h.wind_gusts_10m, hIdx)),
+          dir: Math.round(pick(h.wind_direction_10m, hIdx)),
+          snowCm: Math.round(pick(h.snow_depth, hIdx) * 100),
+          weatherCode: Math.round(pick(h.weather_code, hIdx)),
+          precipitation: Number(pick(h.precipitation, hIdx).toFixed(1)),
+          snowfall: Number(pick(h.snowfall, hIdx).toFixed(1)),
+          cloudCover: Math.round(pick(h.cloud_cover, hIdx)),
+        };
+      });
+
+      const maxCode = points.reduce((best, pt) => (pt.weatherCode > best ? pt.weatherCode : best), 0);
+      const topCode = pick(topHourly.weather_code, hIdx);
+      const weatherCode = maxCode >= 95 ? maxCode : topCode;
+      const maxPrecip = Math.max(...points.map((pt) => pt.precipitation), pick(topHourly.precipitation, hIdx));
+      const maxSnowfall = Math.max(...points.map((pt) => pt.snowfall), pick(topHourly.snowfall, hIdx));
+      const avgCloud = Math.round(points.reduce((acc, pt) => acc + pt.cloudCover, 0) / Math.max(1, points.length));
+      const cloudCover = Math.max(avgCloud, Math.round(pick(topHourly.cloud_cover, hIdx)));
+
+      slots.push(
+        finalize('live', {
+          label: offset === 0 ? 'Nu · live' : `${slotLabel} (+${offset}u)`,
+          source: `Open-Meteo · update ${fetchedTimeStr}`,
+          slotLabel,
+          offsetHours: offset,
+          isoTime,
+          fetchedAt,
+          isDay: pick(topHourly.is_day, hIdx, 1) > 0.5,
+          freezingLevel: Math.round(pick(topHourly.freezing_level_height, hIdx, 2200)),
+          weatherCode,
+          cloudCover,
+          cloudLow: Math.round(pick(topHourly.cloud_cover_low, hIdx, cloudCover)),
+          cloudMid: Math.round(pick(topHourly.cloud_cover_mid, hIdx, cloudCover)),
+          precipitation: Number(maxPrecip.toFixed(1)),
+          snowfall: Number(maxSnowfall.toFixed(1)),
+          visibilityM: Math.round(pick(topHourly.visibility, hIdx, 24000)),
+          summitWind: Math.round(pick(topHourly.wind_speed_10m, hIdx)),
+          summitWindDir: Math.round(pick(topHourly.wind_direction_10m, hIdx)),
+          points,
+        })
+      );
+    }
+
+    if (!slots.length) throw new Error('Lege Open-Meteo tijdreeks');
+    return { fetchedAt, offline: false, slots };
   } catch (err) {
     console.warn('Open-Meteo niet bereikbaar, offline profiel actief:', err);
-    return presetWeather('offline', stations);
+    return { fetchedAt: Date.now(), offline: true, slots: [presetWeather('offline', stations)] };
   }
+}
+
+export async function fetchLiveWeather(stations) {
+  const bundle = await fetchLiveForecast(stations);
+  return bundle.slots[0];
 }
 
 /** Weer op een willekeurige hoogte (lineair tussen de profielpunten). */
@@ -274,4 +381,72 @@ export function snowProfile(state, snowScale = 1) {
 
 export function isSnowing(state) {
   return (state?.snowfall ?? 0) > 0.05 || SNOW_CODES.has(state?.weatherCode);
+}
+
+export function isStorming(state) {
+  return (state?.weatherCode ?? 0) >= 95;
+}
+
+export function isRaining(state) {
+  const lowElev = state?.points?.[0]?.elev ?? 1000;
+  const freeze = state?.freezingLevel ?? 0;
+  const hasWet = (state?.precipitation ?? 0) > 0.1 || RAIN_CODES.has(state?.weatherCode) || isStorming(state);
+  return hasWet && freeze > lowElev + 150;
+}
+
+/** Samenvatting per relevante hoogtezone voor de actieve berg (met eigen neerslagtype & landmark). */
+export function zoneSummaries(state, scene, snowScale = 1) {
+  if (!state || !scene) return [];
+  const minSt = Math.min(...scene.stations.map((s) => s.elev));
+  const peak = scene.peakElev || 4806;
+  const freeze = state.freezingLevel ?? 3200;
+  const storm = isStorming(state);
+  const rainGlobal = isRaining(state);
+  const snowGlobal = isSnowing(state);
+
+  return WEATHER_ZONES.filter((z) => z.maxElev > minSt - 100 && z.minElev < peak + 50).map((z) => {
+    const sampleElev = Math.max(minSt, Math.min(peak, z.refElev));
+    const w = weatherAt(state, sampleElev, snowScale);
+    const nearestPt = state.points.reduce(
+      (best, pt) => (Math.abs(pt.elev - sampleElev) < Math.abs(best.elev - sampleElev) ? pt : best),
+      state.points[0]
+    );
+    const aboveFreeze = sampleElev >= freeze - 120;
+    const hasPrecip = (nearestPt?.precipitation ?? state.precipitation ?? 0) > 0.1 || rainGlobal || snowGlobal || storm;
+
+    let condIcon = weatherIcon(nearestPt?.weatherCode ?? state.weatherCode);
+    let condText = weatherLabel(nearestPt?.weatherCode ?? state.weatherCode);
+    if (storm) {
+      condIcon = 'storm';
+      condText = aboveFreeze ? 'Onweer & hagel/sneeuw' : 'Onweer & regen';
+    } else if (hasPrecip) {
+      if (aboveFreeze && (snowGlobal || (nearestPt?.snowfall ?? 0) > 0.05 || w.temp <= 1)) {
+        condIcon = 'snow';
+        condText = w.wind >= 40 ? 'Stuifsneeuw' : 'Sneeuwval';
+      } else if (!aboveFreeze) {
+        condIcon = 'rain';
+        condText = 'Regen';
+      }
+    } else if (w.wind >= 40) {
+      condIcon = 'wind';
+      condText = 'Stormwind';
+    } else if ((state.visibilityM ?? 25000) < 1200 && sampleElev >= 2000) {
+      condIcon = 'fog';
+      condText = 'Mist / wolkendek';
+    }
+
+    const landmark = scene.landmarks
+      ?.slice()
+      .sort((a, b) => Math.abs(a.elev - sampleElev) - Math.abs(b.elev - sampleElev))[0];
+
+    return {
+      ...z,
+      sampleElev,
+      ...w,
+      condIcon,
+      condText,
+      aboveFreeze,
+      landmarkId: landmark?.id || null,
+    };
+  });
 }

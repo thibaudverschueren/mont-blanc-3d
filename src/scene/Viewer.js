@@ -54,6 +54,7 @@ export class Viewer {
     this.weather = null;
     this.snowScale = 1;
     this.contours = false;
+    this.weatherZones = { show: false, freezingLevel: 3450, activeZone: -1 };
     /** Kaartstijl: 'cartoon' (geschilderd) of 'satellite' (echt luchtbeeld). */
     this.mapStyle = 'cartoon';
     this.texLoader = new THREE.TextureLoader();
@@ -120,6 +121,7 @@ export class Viewer {
     this.world = { id: sceneId, config, model, styleMap, group, terrain, forest, villages, landmarks, routes, climbers, clouds, precip };
     this.rig.setModel(model);
     terrain.setContours(this.contours);
+    terrain.setWeatherZones(this.weatherZones);
     if (this.weather) this.setWeather(this.weather, this.snowScale);
     if (this.mapStyle === 'satellite' && !satTex) this.mapStyle = 'cartoon'; // beeld ontbreekt
     this.#applyMapStyle(this.mapStyle === 'satellite' ? satTex : null);
@@ -211,7 +213,10 @@ export class Viewer {
     this.labels.setLandmarks(w.model, def.landmarkIds.map((id) => lmById.get(id)).filter(Boolean), w.landmarks.entries);
 
     const cam = def.camera;
-    this.scenicDir = new THREE.Vector3(cam.pos[0] - cam.target[0], 0, cam.pos[2] - cam.target[2]).normalize();
+    const fd = def.followDir;
+    this.scenicDir = fd
+      ? new THREE.Vector3(fd[0], 0, fd[1]).normalize()
+      : new THREE.Vector3(cam.pos[0] - cam.target[0], 0, cam.pos[2] - cam.target[2]).normalize();
 
     const stops = [];
     for (const phase of ['heen', 'terug']) {
@@ -281,6 +286,11 @@ export class Viewer {
     this.world?.terrain.setContours(on);
   }
 
+  setWeatherZones(opts) {
+    this.weatherZones = { ...this.weatherZones, ...opts };
+    this.world?.terrain.setWeatherZones(this.weatherZones);
+  }
+
   highlightRoute(routeId) {
     this.world?.routes.highlight(routeId);
   }
@@ -315,7 +325,7 @@ export class Viewer {
         dir.set(flat.x, dir.y, flat.z);
       }
     }
-    dir.y = Math.max(dir.y, 0.5);
+    dir.y = THREE.MathUtils.clamp(dir.y * 0.58, 0.22, 0.32);
     dir.normalize();
 
     const pts = [...this.profile.points];
@@ -474,8 +484,9 @@ export class Viewer {
     const time = this.clock.elapsedTime;
     this.onFrame?.(dt);
 
-    this.atmosphere.update(dt, time, this.camera);
     const w = this.world;
+    const flash = w ? w.precip.update(dt, time) : 0;
+    this.atmosphere.update(dt, time, this.camera, flash);
     if (w) {
       const lv = this.atmosphere.levels;
       w.terrain.setAtmosphere(lv);
@@ -483,7 +494,6 @@ export class Viewer {
       w.landmarks.setNight(Math.max(lv.night, lv.alpenglow * 0.4));
       w.climbers.setNight(lv.night);
       w.clouds.update(dt, time);
-      w.precip.update(time);
       w.landmarks.update(time);
       w.routes.update(dt, time);
       w.climbers.update(dt, time);

@@ -3,10 +3,10 @@ import { isTypingTarget } from '../core/dom.js';
 import { SCENES } from '../data/scenes.js';
 import { TRIP_DAYS, VACATION_CHAPTERS } from '../data/trip.js';
 import { Viewer } from '../scene/Viewer.js';
-import { fetchLiveWeather, presetWeather } from '../services/weather.js';
+import { fetchLiveForecast, presetWeather, WEATHER_ZONES } from '../services/weather.js';
 import { moodAt, eventsBetween, pauseSeconds, stepSpeed } from './playback.js';
 
-const LIVE_TTL_MS = 15 * 60 * 1000;
+const LIVE_TTL_MS = 2 * 60 * 60 * 1000; // elke 2 uur automatisch verversen
 const STYLE_KEY = 'mb3d.mapStyle';
 
 /** Laatst gekozen kaartstijl (cartoon of satelliet), bewaard in de browser. */
@@ -66,6 +66,12 @@ export class App {
       weatherMode: 'july',
       snowScale: 1,
       weather: null,
+      weatherSlots: [],
+      weatherSlot: 0,
+      weatherPlaying: false,
+      weatherZones: false,
+      activeZoneId: null,
+      weatherUpdatedAt: null,
       weatherLoading: false,
       follow: true,
       contours: false,
@@ -82,6 +88,7 @@ export class App {
     this.triggered = new Set();
     this.liveCache = new Map();
     this.vacationToken = 0;
+    this.weatherTimer = 0;
 
     this.viewer = new Viewer({
       host: canvasHost,
@@ -99,6 +106,7 @@ export class App {
     this.actions = this.#createActions();
     this.#bindViewer();
     this.#bindKeys();
+    this.#bindWeatherAutoRefresh();
   }
 
   get scene() {
@@ -229,23 +237,66 @@ export class App {
 
   // ── weer ──────────────────────────────────────────────────────────────
 
-  async #refreshWeather() {
+  #bindWeatherAutoRefresh() {
+    window.setInterval(() => {
+      if (this.store.get().weatherMode === 'live') {
+        this.#refreshWeather({ force: true, silent: true });
+      }
+    }, LIVE_TTL_MS);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      const s = this.store.get();
+      if (s.weatherMode !== 'live') return;
+      const cached = this.liveCache.get(s.sceneId);
+      if (!cached || Date.now() - cached.at >= LIVE_TTL_MS) {
+        this.#refreshWeather({ force: true, silent: true });
+      }
+    });
+  }
+
+  async #refreshWeather({ force = false, silent = false } = {}) {
     const { store } = this;
     const { weatherMode, sceneId } = store.get();
     if (weatherMode !== 'live') {
-      store.set({ weather: presetWeather(weatherMode, this.scene.stations), weatherLoading: false });
+      store.set({
+        weather: presetWeather(weatherMode, this.scene.stations),
+        weatherSlots: [],
+        weatherSlot: 0,
+        weatherPlaying: false,
+        weatherLoading: false,
+      });
       return;
     }
     const cached = this.liveCache.get(sceneId);
-    if (cached && Date.now() - cached.at < LIVE_TTL_MS) {
-      store.set({ weather: cached.state, weatherLoading: false });
+    if (!force && cached && Date.now() - cached.at < LIVE_TTL_MS) {
+      const slot = Math.min(store.get().weatherSlot, Math.max(0, cached.bundle.slots.length - 1));
+      store.set({
+        weatherSlots: cached.bundle.slots,
+        weatherSlot: slot,
+        weather: cached.bundle.slots[slot],
+        weatherUpdatedAt: cached.bundle.fetchedAt,
+        weatherLoading: false,
+      });
       return;
     }
     store.set({ weatherLoading: true });
-    const state = await fetchLiveWeather(this.scene.stations);
-    if (state.mode === 'live') this.liveCache.set(sceneId, { state, at: Date.now() });
+    const bundle = await fetchLiveForecast(this.scene.stations);
+    if (!bundle.offline) this.liveCache.set(sceneId, { bundle, at: Date.now() });
     const now = store.get();
-    if (now.sceneId === sceneId && now.weatherMode === 'live') store.set({ weather: state, weatherLoading: false });
+    if (now.sceneId === sceneId && now.weatherMode === 'live') {
+      const slot = Math.min(now.weatherSlot, Math.max(0, bundle.slots.length - 1));
+      store.set({
+        weatherSlots: bundle.slots,
+        weatherSlot: slot,
+        weather: bundle.slots[slot],
+        weatherUpdatedAt: bundle.fetchedAt,
+        weatherLoading: false,
+        ...(force && !silent
+          ? { notice: bundle.offline ? 'Geen live verbinding · offline weer actief' : 'Live weerdata (+48u) bijgewerkt' }
+          : {}),
+      });
+    }
   }
 
   // ── afspelen ──────────────────────────────────────────────────────────
@@ -253,6 +304,17 @@ export class App {
   #tick(dt) {
     const { store } = this;
     const s = store.get();
+
+    // 48-uurs weertimelapse draait onafhankelijk van route-afspelen
+    if (s.weatherPlaying && s.weatherMode === 'live' && s.weatherSlots.length > 1) {
+      this.weatherTimer += dt;
+      if (this.weatherTimer >= 1.5) {
+        this.weatherTimer = 0;
+        const nextSlot = (s.weatherSlot + 1) % s.weatherSlots.length;
+        this.actions.setWeatherSlot(nextSlot);
+      }
+    }
+
     if (!s.playing || !s.route) return;
     const vac = s.vacation;
     if (vac?.loading) return;
@@ -406,8 +468,59 @@ export class App {
       },
 
       setWeatherMode(mode) {
-        store.set({ weatherMode: mode, snowScale: 1 });
+        app.weatherTimer = 0;
+        store.set({ weatherMode: mode, snowScale: 1, weatherSlot: 0, weatherPlaying: false });
         app.#refreshWeather();
+      },
+      refreshWeather() {
+        app.weatherTimer = 0;
+        if (store.get().weatherMode !== 'live') {
+          store.set({ weatherMode: 'live', snowScale: 1, weatherSlot: 0, weatherPlaying: false });
+        }
+        app.#refreshWeather({ force: true });
+      },
+      setWeatherSlot(index) {
+        const s = store.get();
+        if (!s.weatherSlots.length) return;
+        const clamped = Math.max(0, Math.min(s.weatherSlots.length - 1, Math.round(Number(index) || 0)));
+        if (clamped === s.weatherSlot && s.weather === s.weatherSlots[clamped]) return;
+        store.set({ weatherSlot: clamped, weather: s.weatherSlots[clamped] });
+      },
+      toggleWeatherPlay() {
+        const s = store.get();
+        app.weatherTimer = 0;
+        if (s.weatherMode !== 'live') {
+          store.set({ weatherMode: 'live', snowScale: 1, weatherSlot: 0, weatherPlaying: true });
+          app.#refreshWeather();
+          return;
+        }
+        store.set({ weatherPlaying: !s.weatherPlaying });
+      },
+      toggleWeatherZones() {
+        store.set((s) => ({
+          weatherZones: !s.weatherZones,
+          activeZoneId: s.weatherZones ? null : s.activeZoneId,
+        }));
+      },
+      focusWeatherZone(zoneId) {
+        const s = store.get();
+        const zone = WEATHER_ZONES.find((z) => z.id === zoneId);
+        if (!zone) return;
+        if (s.weatherZones && s.activeZoneId === zoneId) {
+          store.set({ activeZoneId: null });
+          return;
+        }
+        store.set({ weatherZones: true, activeZoneId: zoneId });
+        const lms = app.scene.landmarks || [];
+        if (lms.length) {
+          const nearest = [...lms].sort((a, b) => Math.abs(a.elev - zone.refElev) - Math.abs(b.elev - zone.refElev))[0];
+          if (nearest) {
+            app.followEngaged = false;
+            app.#syncFollow();
+            viewer.stopCinema();
+            viewer.focusLandmark(nearest.id, 1.15);
+          }
+        }
       },
       setSnowScale(v) {
         store.set({ snowScale: v });
@@ -650,6 +763,19 @@ export class App {
         const { weather, snowScale } = store.get();
         if (weather) viewer.setWeather(weather, snowScale);
       }
+    );
+    store.watch(
+      (s) => `${s.weatherZones}|${s.activeZoneId}|${s.weather?.freezingLevel ?? 3450}`,
+      () => {
+        const s = store.get();
+        const idx = WEATHER_ZONES.find((z) => z.id === s.activeZoneId)?.index ?? -1;
+        viewer.setWeatherZones({
+          show: s.weatherZones,
+          freezingLevel: s.weather?.freezingLevel ?? 3450,
+          activeZone: idx,
+        });
+      },
+      { immediate: true }
     );
     store.watch((s) => s.contours, (on) => viewer.setContours(on));
     store.watch((s) => s.landmarkId, (id) => viewer.setActiveLandmark(id));

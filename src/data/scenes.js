@@ -1057,6 +1057,7 @@ export const SCENES = {
           pos: [-16, 42, 76],
           target: [2, 16, -2],
         },
+        followDir: [-0.82, -0.57],
         stops: {
           heen: ['chamonix', 'plan_aiguille', 'la_jonction', 'grands_mulets', 'vallot', 'mont_blanc'],
           terug: ['vallot', 'grands_mulets', 'la_jonction', 'plan_aiguille', 'chamonix'],
@@ -1116,9 +1117,10 @@ export const SCENES = {
         routeIds: ['montenvers_train', 'ecole_glace'],
         landmarkIds: ['chamonix', 'montenvers', 'mer_de_glace'],
         camera: {
-          pos: [42, 34, 44],
-          target: [16, 12, -16],
+          pos: [-22, 20, -64],
+          target: [34, 10, -28],
         },
+        followDir: [-0.42, -0.91],
         stops: {
           heen: ['chamonix', 'montenvers', 'mer_de_glace'],
           terug: ['montenvers', 'chamonix'],

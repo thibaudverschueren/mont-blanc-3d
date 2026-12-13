@@ -25,7 +25,7 @@ export class Terrain {
     this.group.name = 'terrain';
     this.style = 'cartoon';
     this.satellite = null;
-    this.state = { snow: null, atmosphere: null, contours: false };
+    this.state = { snow: null, atmosphere: null, contours: false, weatherZones: null };
     // dorpen als lichtbronnen voor de nachtweergave van de satellietstijl
     this.villageLights = villages.map((v) => {
       const p = model.latLonToWorld(v.lat, v.lon, 0);
@@ -261,6 +261,7 @@ export class Terrain {
     if (st.snow) m.setSnowProfile(st.snow);
     if (st.atmosphere) m.setAtmosphere(st.atmosphere);
     m.setContours(st.contours);
+    if (st.weatherZones) m.setWeatherZones(st.weatherZones);
   }
 
   setSnowProfile(profile) {
@@ -279,6 +280,12 @@ export class Terrain {
     this.state.contours = on;
     this.surface.setContours(on);
     this.satellite?.setContours(on);
+  }
+
+  setWeatherZones(opts) {
+    this.state.weatherZones = opts;
+    this.surface.setWeatherZones(opts);
+    this.satellite?.setWeatherZones(opts);
   }
 
   dispose() {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toonUnique, seededRandom, addOutlines, LOW_POWER } from '../toon.js';
-import { isSnowing } from '../../services/weather.js';
+import { isSnowing, isStorming } from '../../services/weather.js';
 
 /**
  * Cartoonwolkjes (bolletjes met platte onderkant) die rond en boven de maquette drijven.
@@ -56,45 +56,48 @@ export class Clouds {
 
   setWeather(w) {
     const cover = Math.min(100, Math.max(0, w?.cloudCover ?? 20));
+    const low = Math.min(100, Math.max(0, w?.cloudLow ?? cover));
     const snowing = isSnowing(w);
+    const storming = isStorming(w);
     const whiteout = (w?.visibilityM ?? 25000) < 1200;
-    const signature = `${Math.round(cover / 10)}|${snowing}|${whiteout}`;
+    const signature = `${Math.round(cover / 10)}|${Math.round(low / 20)}|${snowing}|${storming}|${whiteout}`;
 
     const dirTo = (((w?.summitWindDir ?? 270) + 180) * Math.PI) / 180;
-    const speed = 0.25 + Math.min(70, w?.summitWind ?? 15) / 40;
+    const speed = 0.3 + Math.min(80, w?.summitWind ?? 15) / 34;
     this.wind.set(Math.sin(dirTo) * speed, -Math.cos(dirTo) * speed);
 
-    const tint = snowing ? '#aab3c6' : whiteout ? '#e9eef5' : cover > 75 ? '#dfe5ee' : '#ffffff';
+    const tint = storming ? '#58647e' : snowing ? '#a8b2c7' : whiteout ? '#e9eef5' : cover > 75 ? '#dfe5ee' : '#ffffff';
     this.material.color.set(tint);
-    this.material.emissiveIntensity = snowing ? 0.02 : 0.12;
+    this.material.emissiveIntensity = storming ? 0.0 : snowing ? 0.02 : 0.12;
 
     if (signature === this.signature) return;
     this.signature = signature;
-    this.#rebuild(cover, snowing, whiteout);
+    this.#rebuild(cover, low, snowing, storming, whiteout);
   }
 
-  #rebuild(cover, snowing, whiteout) {
+  #rebuild(cover, low, snowing, storming, whiteout) {
     for (const item of this.items) this.group.remove(item.mesh);
     this.items = [];
 
     const m = this.model;
     const rand = seededRandom(`clouds-${m.sceneId}-${this.signature}`);
-    const count = Math.round(THREE.MathUtils.lerp(4, LOW_POWER ? 12 : 18, cover / 100)) + (snowing ? 6 : 0);
+    const count = Math.round(THREE.MathUtils.lerp(4, LOW_POWER ? 13 : 20, cover / 100)) + (storming ? 7 : snowing ? 5 : 0);
     const half = Math.max(m.worldW, m.worldD) / 2;
     const topY = m.elevToY(m.maxElev);
 
     for (let i = 0; i < count; i++) {
       const tpl = this.templates[i % this.templates.length];
       const mesh = new THREE.Mesh(tpl, this.material);
-      const over = snowing ? rand() < 0.55 : rand() < 0.2;
+      const over = storming ? rand() < 0.72 : snowing ? rand() < 0.55 : rand() < 0.22;
+      const lowBand = !over && low > 45 && rand() < low / 140;
       const angle = rand() * Math.PI * 2;
-      const radius = over ? rand() * half * 0.8 : half * (0.75 + rand() * 0.45);
+      const radius = over ? rand() * half * 0.78 : half * (0.7 + rand() * 0.48);
       let y;
-      if (over) y = topY + 3 + rand() * 6;
-      else if (whiteout) y = m.elevToY(m.minElev + (m.maxElev - m.minElev) * (0.25 + rand() * 0.35));
+      if (over) y = topY + (storming ? 4.5 : 3) + rand() * 6;
+      else if (whiteout || lowBand) y = m.elevToY(m.minElev + (m.maxElev - m.minElev) * (0.22 + rand() * 0.34));
       else y = m.elevToY(m.minElev + (m.maxElev - m.minElev) * (0.45 + rand() * 0.45));
-      const s = (snowing ? 2.2 : 1.4) + rand() * 1.6;
-      mesh.scale.set(s, s * (0.75 + rand() * 0.3), s);
+      const s = (storming ? 2.6 : snowing ? 2.2 : 1.4) + rand() * 1.7;
+      mesh.scale.set(s, s * (storming ? 0.95 + rand() * 0.35 : 0.75 + rand() * 0.3), s);
       mesh.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
       mesh.rotation.y = rand() * Math.PI;
       mesh.castShadow = !LOW_POWER;

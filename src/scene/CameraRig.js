@@ -66,7 +66,7 @@ export class CameraRig {
     c.panSpeed = 0.85;
     c.minDistance = 7.0;
     c.maxDistance = 260;
-    c.maxPolarAngle = Math.PI * 0.465;
+    c.maxPolarAngle = Math.PI * 0.485;
     c.screenSpacePanning = false;
     c.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 
@@ -150,10 +150,10 @@ export class CameraRig {
   landmarkView(landmark, zoom = 1) {
     const look = this.model.latLonToWorld(landmark.lat, landmark.lon, 0.6);
     const off = landmark.camOffset || [-12, 9, 12];
-    const pos = look.clone().add(new THREE.Vector3(off[0], off[1] * 0.72, off[2]).multiplyScalar(zoom));
-    const safe = safeGroundY(this.model, pos.x, pos.z, 1.6);
-    if (Number.isFinite(safe)) pos.y = Math.max(pos.y, safe + 2.2);
-    clearSightline(this.model, pos, look, 1.1);
+    const pos = look.clone().add(new THREE.Vector3(off[0], off[1] * 0.55, off[2]).multiplyScalar(zoom));
+    const safe = safeGroundY(this.model, pos.x, pos.z, 1.5);
+    if (Number.isFinite(safe)) pos.y = Math.max(pos.y, safe + 2.0);
+    clearSightline(this.model, pos, look, 1.0);
     return { pos, look };
   }
 
@@ -188,10 +188,10 @@ export class CameraRig {
       o.phase += dt * 0.22;
       const angle = o.baseAngle + Math.sin(o.phase) * 0.72;
       const pull = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-      const want = new THREE.Vector3(o.center.x + pull.x * 11.6, o.center.y + 3.4, o.center.z + pull.z * 11.6);
+      const want = new THREE.Vector3(o.center.x + pull.x * 12.2, o.center.y + 2.5, o.center.z + pull.z * 12.2);
       if (this.model) {
-        const safe = safeGroundY(this.model, want.x, want.z, 1.8);
-        if (Number.isFinite(safe)) want.y = Math.max(want.y, safe + 2.4);
+        const safe = safeGroundY(this.model, want.x, want.z, 1.6);
+        if (Number.isFinite(safe)) want.y = Math.max(want.y, safe + 2.0);
       }
       const look = o.center.clone().add(new THREE.Vector3(0, 0.6, 0));
       o.ndcY ??= o.frameY?.() ?? 0;
@@ -255,32 +255,60 @@ export class CameraRig {
 
 /**
  * Volgcamera voor voortgang t: schuin achter de touwgroep, aan de kant van het open dal,
- * met een "macrorichting" over een breder stuk zodat haarspeldbochten niet doen zwiepen.
+ * met een vloeiende macrorichting over voldoende booglengte (geen haarspeld-gezwiep) en
+ * zonder 180°-omklap wanneer het pad evenwijdig met de dalrichting loopt.
  */
 export function followFrame(profile, model, t, scenicDir, aspect = 1.6) {
   const tt = Math.max(0, Math.min(1, t));
   const pt = profile.positionAt(tt);
   const halfMin = tt < 0.5 ? 0 : 0.5;
   const halfMax = tt < 0.5 ? 0.5 : 1;
-  const back = profile.positionAt(Math.max(halfMin, tt - 0.055));
-  const fwd = profile.positionAt(Math.min(halfMax, tt + 0.055));
+  const summitArc = profile.arc[profile.summitIndex];
+  const s = profile.arcAt(tt);
+  const arcMin = tt < 0.5 ? 0 : summitArc;
+  const arcMax = tt < 0.5 ? summitArc : profile.length;
+  const tBack = Math.min(Math.max(halfMin, tt - 0.055), profile.tAtArc(Math.max(arcMin, s - 6.5)));
+  const tFwd = Math.max(Math.min(halfMax, tt + 0.055), profile.tAtArc(Math.min(arcMax, s + 6.5)));
+  const back = profile.positionAt(tBack);
+  const fwd = profile.positionAt(tFwd);
   const macro = new THREE.Vector3(fwd.x - back.x, 0, fwd.z - back.z);
   if (macro.lengthSq() < 0.01) macro.set(1, 0, 0);
   else macro.normalize();
 
+  // Continu dal-zijaanzicht: leunt richting dwarsrichting wanneer mogelijk, en draait weg
+  // van een steile bergwand zodra de andere kant aantoonbaar lager (open dal) ligt.
   const left = new THREE.Vector3(-macro.z, 0, macro.x);
-  const valley = left.dot(scenicDir) >= 0 ? left : left.multiplyScalar(-1);
-  // Cinematisch zijaanzicht vanaf het open dal met lichte hellingsvolging en lage horizon.
-  const slopeBias = THREE.MathUtils.clamp((back.y - fwd.y) * 1.1, -0.34, 0.34);
+  const align = left.dot(scenicDir);
+  const baseValley = scenicDir.clone().addScaledVector(left, align * 0.75).normalize();
+  const oppValley = baseValley.clone().negate();
+  const probeD = 10.5;
+  const bY = model.contains(pt.x + baseValley.x * probeD, pt.z + baseValley.z * probeD)
+    ? model.surfaceY(pt.x + baseValley.x * probeD, pt.z + baseValley.z * probeD)
+    : pt.y - 10;
+  const oY = model.contains(pt.x + oppValley.x * probeD, pt.z + oppValley.z * probeD)
+    ? model.surfaceY(pt.x + oppValley.x * probeD, pt.z + oppValley.z * probeD)
+    : pt.y - 10;
+  let valley = bY > pt.y + 1.0 && oY < bY - 2.5 ? oppValley : baseValley;
+  // In een nauwe kloof (beide zijkanten hoog): kijk schuin uit het open dal langs de route-as.
+  if (Math.min(bY, oY) > pt.y + 2.5) {
+    const alongDown = fwd.y >= back.y ? macro.clone().negate() : macro.clone();
+    const aY = model.contains(pt.x + alongDown.x * probeD, pt.z + alongDown.z * probeD)
+      ? model.surfaceY(pt.x + alongDown.x * probeD, pt.z + alongDown.z * probeD)
+      : pt.y - 10;
+    if (aY < Math.min(bY, oY) - 1.5) valley = alongDown.addScaledVector(valley, 0.35).normalize();
+  }
+  // Cinematisch zijaanzicht vanaf het open dal met lage horizon.
+  const horiz = Math.max(1, Math.hypot(fwd.x - back.x, fwd.z - back.z));
+  const slopeBias = THREE.MathUtils.clamp(((back.y - fwd.y) / horiz) * 0.85, -0.32, 0.32);
   const dir = new THREE.Vector3().addScaledVector(macro, slopeBias).addScaledVector(valley, 0.94).normalize();
   const portrait = aspect < 0.85;
-  const dist = portrait ? 14.5 : 13.2;
-  const lift = portrait ? 4.0 : 3.2;
+  const dist = portrait ? 14.2 : 13.0;
+  const lift = portrait ? 3.0 : 2.3;
 
   const pos = pt.clone().addScaledVector(dir, dist).add(new THREE.Vector3(0, lift, 0));
-  const safe = safeGroundY(model, pos.x, pos.z, 1.6);
-  if (Number.isFinite(safe)) pos.y = Math.max(pos.y, safe + 2.4);
-  const look = pt.clone().addScaledVector(macro, 1.4).add(new THREE.Vector3(0, 0.85, 0));
-  clearSightline(model, pos, look, 1.1, dir);
+  const safe = safeGroundY(model, pos.x, pos.z, 1.5);
+  if (Number.isFinite(safe)) pos.y = Math.max(pos.y, safe + 1.9);
+  const look = pt.clone().addScaledVector(macro, 1.4).add(new THREE.Vector3(0, 1.05, 0));
+  clearSightline(model, pos, look, 0.95, dir);
   return { pos, look };
 }

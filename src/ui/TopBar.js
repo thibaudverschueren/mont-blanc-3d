@@ -28,6 +28,18 @@ export function mountTopBar(el, { store, actions }) {
     const w = s.weather;
     const top = w?.points?.[w.points.length - 1];
     const wxIcon = w ? weatherIcon(w.weatherCode) : 'cloud';
+    const metaTop =
+      s.weatherMode === 'live' && w
+        ? w.offsetHours > 0
+          ? `${w.slotLabel} (+${w.offsetHours}u)`
+          : `Live · Top ${top ? fmtElev(top.elev) : ''}`
+        : s.weatherMode === 'thunder'
+          ? 'Onweer · illustratie'
+          : s.weatherMode === 'storm'
+            ? 'Sneeuwstorm · illustratie'
+            : s.weatherMode === 'whiteout'
+              ? 'Whiteout · illustratie'
+              : `Top ${top ? fmtElev(top.elev) : ''}`;
 
     setHtml(
       el,
@@ -42,16 +54,16 @@ export function mountTopBar(el, { store, actions }) {
         </button>
         <div class="topbar__spacer"></div>
         <button
-          class="btn wx-btn"
+          class="btn wx-btn ${s.weatherZones ? 'is-zones' : ''}"
           data-panel="weather"
           aria-expanded="${s.panel === 'weather'}"
           aria-haspopup="dialog"
-          title="${w ? weatherLabel(w.weatherCode) : 'Bergweer'}"
+          title="${w ? `${weatherLabel(w.weatherCode)} · Weer nu & +48u` : 'Bergweer'}"
         >
           <span class="wx-btn__icon" style="color:${WX_TONE[wxIcon]}">${icon(wxIcon)}</span>
           <span class="wx-btn__temp">${top ? fmtTemp(top.temp) : '–'}</span>
           <span class="wx-btn__meta">
-            <span>Top ${top ? fmtElev(top.elev) : ''}</span>
+            <span>${metaTop}</span>
             <span>${s.weatherLoading ? 'laden…' : w ? `Wind ${w.summitWind} km/u` : ''}</span>
           </span>
         </button>
@@ -69,9 +81,11 @@ export function mountTopBar(el, { store, actions }) {
     );
   };
 
-  store.watch((s) => `${s.sceneId}|${s.profileId}|${s.panel}|${s.mood}|${s.weatherLoading}|${s.weather?.id}`, render, {
-    immediate: true,
-  });
+  store.watch(
+    (s) => `${s.sceneId}|${s.profileId}|${s.panel}|${s.mood}|${s.weatherMode}|${s.weatherZones}|${s.weatherLoading}|${s.weather?.id}`,
+    render,
+    { immediate: true }
+  );
 }
 
 /** Zwevende knoppen: sfeer (alleen smalle schermen), hoogtelijnen en overzicht. */

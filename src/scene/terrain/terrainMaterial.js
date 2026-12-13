@@ -36,6 +36,9 @@ export function createTerrainMaterial(styleTexture) {
     uNight: { value: 0 },
     uAlpenglow: { value: 0 },
     uContours: { value: 0 },
+    uZonesOn: { value: 0 },
+    uFreezingElev: { value: 3450 },
+    uActiveZone: { value: -1 },
     uVE: { value: VERTICAL_EXAGGERATION },
     uCValley: color(PALETTE.valley),
     uCGrass: color(PALETTE.grass),
@@ -91,6 +94,9 @@ export function createTerrainMaterial(styleTexture) {
         uniform float uNight;
         uniform float uAlpenglow;
         uniform float uContours;
+        uniform float uZonesOn;
+        uniform float uFreezingElev;
+        uniform float uActiveZone;
         uniform float uVE;
         uniform vec3 uCValley, uCGrass, uCMeadow, uCForest, uCForestDark, uCForestLine;
         uniform vec3 uCScree, uCRock, uCRockDark, uCSnow, uCSnowLine, uCIce, uCContour, uCGlow;
@@ -197,6 +203,23 @@ export function createTerrainMaterial(styleTexture) {
           col = mix(col, uCContour, clamp(c100 * 0.22 + c500 * 0.45, 0.0, 0.55));
         }
 
+        // 9. hoogte-weerzones + 0°C vriesgrens-lijn op de kaart
+        if (uZonesOn > 0.5) {
+          float zIdx = e < 1800.0 ? 0.0 : (e < 2800.0 ? 1.0 : (e < 3900.0 ? 2.0 : 3.0));
+          vec3 zCol = zIdx < 0.5 ? vec3(0.13, 0.63, 0.42)
+            : (zIdx < 1.5 ? vec3(0.12, 0.61, 0.84)
+            : (zIdx < 2.5 ? vec3(0.96, 0.65, 0.14) : vec3(1.0, 0.42, 0.29)));
+          float isSel = (uActiveZone < -0.5 || abs(zIdx - uActiveZone) < 0.5) ? 1.0 : 0.0;
+          float tintAmt = uActiveZone < -0.5 ? 0.13 : (isSel > 0.5 ? 0.26 : 0.04);
+          col = mix(col, zCol, tintAmt);
+          float b1 = inkLine(e, 1800.0, 1.4);
+          float b2 = inkLine(e, 2800.0, 1.4);
+          float b3 = inkLine(e, 3900.0, 1.4);
+          col = mix(col, vec3(1.0), clamp((b1 + b2 + b3) * 0.55, 0.0, 0.6));
+          float freezeLine = inkLine(e, uFreezingElev, 2.2);
+          col = mix(col, vec3(0.22, 0.78, 1.0), freezeLine * 0.88);
+        }
+
         diffuseColor.rgb *= col;`
       )
       .replace(
@@ -222,6 +245,11 @@ export function createTerrainMaterial(styleTexture) {
     },
     setContours(on) {
       uniforms.uContours.value = on ? 1 : 0;
+    },
+    setWeatherZones({ show = false, freezingLevel = 3450, activeZone = -1 } = {}) {
+      uniforms.uZonesOn.value = show ? 1 : 0;
+      uniforms.uFreezingElev.value = freezingLevel;
+      uniforms.uActiveZone.value = activeZone;
     },
   };
 }

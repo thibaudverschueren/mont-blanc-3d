@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { LOW_POWER } from '../toon.js';
-import { isSnowing } from '../../services/weather.js';
+import { isSnowing, isStorming } from '../../services/weather.js';
 
 /**
  * Lucht, licht en mist per sfeer (dag, alpengloed, nacht), bijgekleurd door het weer.
@@ -205,12 +205,20 @@ export class Atmosphere {
 
     const cover = Math.min(1, Math.max(0, (w.cloudCover ?? 0) / 100));
     const snowing = isSnowing(w);
-    const overcast = Math.min(1, Math.max(0, (cover - 0.3) / 0.7) + (snowing ? 0.25 : 0));
+    const storming = isStorming(w);
+    const overcast = Math.min(1, Math.max(0, (cover - 0.3) / 0.7) + (storming ? 0.4 : snowing ? 0.25 : 0));
     p.overcast = overcast;
-    for (const k of ['top', 'horizon', 'bottom', 'fog', 'hemiSky']) p[k] = grey(p[k], overcast * 0.8, 1 - overcast * 0.12);
-    p.light = grey(p.light, overcast * 0.6);
-    p.lightInt *= 1 - overcast * 0.55;
-    p.hemi *= 1 + overcast * 0.08;
+    const dim = storming ? 0.62 : 1 - overcast * 0.12;
+    for (const k of ['top', 'horizon', 'bottom', 'fog', 'hemiSky']) p[k] = grey(p[k], overcast * 0.85, dim);
+    if (storming) {
+      const stormSky = new THREE.Color('#2c354c');
+      p.top.lerp(stormSky, 0.55);
+      p.horizon.lerp(new THREE.Color('#4c5975'), 0.45);
+      p.fog.lerp(new THREE.Color('#47536e'), 0.45);
+    }
+    p.light = grey(p.light, overcast * 0.65);
+    p.lightInt *= 1 - overcast * (storming ? 0.68 : 0.55);
+    p.hemi *= storming ? 0.88 : 1 + overcast * 0.08;
     p.glow *= 1 - overcast * 0.9;
     p.stars *= 1 - overcast;
     p.alpenglow *= 1 - overcast * 0.7;
@@ -231,13 +239,14 @@ export class Atmosphere {
     dst.lightPos.copy(src.lightPos);
   }
 
-  update(dt, time, camera) {
+  update(dt, time, camera, flash = 0) {
     const a = 1 - Math.exp(-dt * 2.6);
     const c = this.current;
     const t = this.target;
     for (const k of COLOR_KEYS) c[k].lerp(t[k], a);
     for (const k of NUM_KEYS) c[k] += (t[k] - c[k]) * a;
     c.lightPos.lerp(t.lightPos, a);
+    this.flash = flash;
     this.skyUniforms.uTime.value = time;
     this.sky.position.copy(camera.position);
     this.#apply();
@@ -246,8 +255,9 @@ export class Atmosphere {
   #apply() {
     const c = this.current;
     const u = this.skyUniforms;
-    u.uTop.value.copy(c.top);
-    u.uHorizon.value.copy(c.horizon);
+    const fl = this.flash || 0;
+    u.uTop.value.copy(c.top).lerp(new THREE.Color('#cfdfff'), fl * 0.35);
+    u.uHorizon.value.copy(c.horizon).lerp(new THREE.Color('#e6f0ff'), fl * 0.55);
     u.uBottom.value.copy(c.bottom);
     u.uSunColor.value.copy(c.sun);
     u.uSunDir.value.copy(c.lightPos).normalize();
@@ -257,12 +267,12 @@ export class Atmosphere {
 
     this.hemi.color.copy(c.hemiSky);
     this.hemi.groundColor.copy(c.hemiGround);
-    this.hemi.intensity = c.hemi;
+    this.hemi.intensity = c.hemi + fl * 2.2;
     this.sun.color.copy(c.light);
-    this.sun.intensity = c.lightInt;
+    this.sun.intensity = c.lightInt + fl * 1.4;
     this.sun.position.copy(c.lightPos);
 
-    this.scene.fog.color.copy(c.fog);
+    this.scene.fog.color.copy(c.fog).lerp(new THREE.Color('#dce8ff'), fl * 0.35);
     this.scene.fog.near = c.fogNear;
     this.scene.fog.far = c.fogFar;
   }

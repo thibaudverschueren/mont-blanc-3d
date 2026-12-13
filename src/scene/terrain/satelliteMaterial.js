@@ -27,6 +27,9 @@ export function createSatelliteMaterial({ satTexture, detailTexture, villages = 
     uNight: { value: 0 },
     uAlpenglow: { value: 0 },
     uContours: { value: 0 },
+    uZonesOn: { value: 0 },
+    uFreezingElev: { value: 3450 },
+    uActiveZone: { value: -1 },
     uVE: { value: VERTICAL_EXAGGERATION },
     // directe zon zwakker, hemellicht sterker: de foto heeft zijn eigen schaduwen al
     uSunScale: { value: 0.6 },
@@ -69,6 +72,9 @@ export function createSatelliteMaterial({ satTexture, detailTexture, villages = 
         uniform float uNight;
         uniform float uAlpenglow;
         uniform float uContours;
+        uniform float uZonesOn;
+        uniform float uFreezingElev;
+        uniform float uActiveZone;
         uniform float uVE;
         uniform float uSunScale;
         uniform float uSkyScale;
@@ -170,6 +176,23 @@ export function createSatelliteMaterial({ satTexture, detailTexture, villages = 
           col = mix(col, lineCol, clamp(c100 * 0.3 + c500 * 0.55, 0.0, 0.65));
         }
 
+        // ── hoogte-weerzones + 0°C vriesgrens-lijn op de satellietkaart ──
+        if (uZonesOn > 0.5) {
+          float zIdx = e < 1800.0 ? 0.0 : (e < 2800.0 ? 1.0 : (e < 3900.0 ? 2.0 : 3.0));
+          vec3 zCol = zIdx < 0.5 ? vec3(0.08, 0.45, 0.26)
+            : (zIdx < 1.5 ? vec3(0.06, 0.40, 0.68)
+            : (zIdx < 2.5 ? vec3(0.85, 0.45, 0.06) : vec3(0.92, 0.24, 0.16)));
+          float isSel = (uActiveZone < -0.5 || abs(zIdx - uActiveZone) < 0.5) ? 1.0 : 0.0;
+          float tintAmt = uActiveZone < -0.5 ? 0.16 : (isSel > 0.5 ? 0.30 : 0.04);
+          col = mix(col, zCol, tintAmt);
+          float b1 = inkLineS(e, 1800.0, 1.4);
+          float b2 = inkLineS(e, 2800.0, 1.4);
+          float b3 = inkLineS(e, 3900.0, 1.4);
+          col = mix(col, vec3(0.95), clamp((b1 + b2 + b3) * 0.55, 0.0, 0.6));
+          float freezeLine = inkLineS(e, uFreezingElev, 2.2);
+          col = mix(col, vec3(0.14, 0.72, 1.0), freezeLine * 0.9);
+        }
+
         diffuseColor.rgb *= col;`
       )
       .replace(
@@ -226,6 +249,11 @@ export function createSatelliteMaterial({ satTexture, detailTexture, villages = 
     },
     setContours(on) {
       uniforms.uContours.value = on ? 1 : 0;
+    },
+    setWeatherZones({ show = false, freezingLevel = 3450, activeZone = -1 } = {}) {
+      uniforms.uZonesOn.value = show ? 1 : 0;
+      uniforms.uFreezingElev.value = freezingLevel;
+      uniforms.uActiveZone.value = activeZone;
     },
   };
 }
